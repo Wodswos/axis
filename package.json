@@ -21,6 +21,7 @@
     "docker:build": "docker build -t nexus .",
     "docker:run": "docker run -d --name cortex -p 30090:30090 -v $(pwd)/data:/app/data nexus",
     "build:desktop": "pnpm --filter @nexus/desktop build",
-    "lint:ui": "node scripts/check-ui.mjs"
+    "lint:ui": "node scripts/check-ui.mjs",
+    "release:native": "node scripts/native-release.mjs"
   }
 }
