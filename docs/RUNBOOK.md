@@ -131,6 +131,8 @@ corepack pnpm e2e
 
 Playwright 为每次运行生成临时数据目录，并通过内部环境变量 `NEXUS_E2E_DATA_DIR` 传给服务和测试进程；不要手动设置为已有数据目录。普通 Workspace／Agent UI 用例直接在该临时数据库准备独立账号和会话，避免批量注册耗尽同一 IP 的登录配额；注册、登录和账号切换用例仍经过真实 HTTP 接口，生产限流保持不变。服务退出时删除该临时目录。
 
+E2E 的 Node 进程（含数据夹具和临时服务）与浏览器统一使用 `Asia/Shanghai`。不能只设置浏览器的时区，否则 UTC Runner 在上海跨日／跨月后生成的“今天”任务可能落在浏览器当前区间之外。
+
 CI 的 Chromium 和 WebKit 独立完成，不因另一个浏览器失败而提前取消。失败时下载对应的 `playwright-chromium`／`playwright-webkit` artifact，查看 HTML 报告、截图和 `trace.zip`（`pnpm --filter @nexus/e2e exec playwright show-trace <trace.zip>`）。保留失败证据，不通过跳过用例或全局重试掩盖错误。按测试目标等待进程启动、页面恢复和画布稳定后再交互；日期／状态与布局断言以当前产品规则及 UI 工程规范为准。
 
 触屏用例使用 Playwright 的 `hasTouch`／`touchscreen`，不依赖 Chromium 专有 CDP；只有原生剪贴板权限自动化限定 Chromium，粘贴事件、HTTP 复制／粘贴回退仍在两种浏览器验证。使用请求模拟的用例关闭 Service Worker，避免缓存接管请求。离线回归通过单独的本地 TCP 代理切断真实 HTTP／WebSocket 连接，再验证首次刷新、账号数据和未访问视图；不使用 WebKit 会提前拒绝导航的 `setOffline`。离线预缓存包含默认 UI 字体和带版本参数的应用清单；可选大字体仍按需缓存。
