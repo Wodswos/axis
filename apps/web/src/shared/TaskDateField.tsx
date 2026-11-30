@@ -35,6 +35,7 @@ export function DateTimeField({
   const [open, setOpen] = useState(false);
   const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 767px)').matches);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const query = window.matchMedia('(max-width: 767px)');
     const change = () => setMobile(query.matches);
@@ -207,6 +208,7 @@ export function DateTimeField({
       {mobile && (
         <Dialog open={open} onOpenChange={show}>
           <DialogContent
+            ref={dialogRef}
             title={`设置${title}`}
             overlayClassName="z-[60]"
             aria-describedby={undefined}
@@ -214,7 +216,13 @@ export function DateTimeField({
             data-task-detail-portal
             data-control-layer
             className="top-4 z-[70] flex max-h-[calc(var(--app-height,100dvh)-32px)] w-[min(92vw,360px)] flex-col overflow-hidden p-4"
-            onOpenAutoFocus={(event) => event.preventDefault()}
+            onOpenAutoFocus={(event) => {
+              event.preventDefault();
+              // Safari does not focus clicked buttons. Move focus into the
+              // dialog without opening the mobile keyboard or leaving Escape
+              // targeted at the underlying task sheet.
+              dialogRef.current?.focus({ preventScroll: true });
+            }}
             onCloseAutoFocus={(event) => {
               event.preventDefault();
               if (!document.querySelector('[data-date-editor][data-state="open"]'))

@@ -91,7 +91,12 @@ test('zoom percentage follows controls, gestures, restored cameras and a one-cli
   await page.waitForTimeout(350); // Explicit fit animation also writes the saved camera.
   await agrees();
   const saved = await percent.textContent();
+  await expect.poll(() => page.evaluate(() => {
+    const position = JSON.parse(localStorage.getItem('cortex:mindmap-position:v1:local:serve') ?? 'null');
+    return position ? `${Math.round(position.zoom * 100)}%` : null;
+  })).toBe(saved);
   await page.getByRole('tab', { name: '列表', exact: true }).click();
+  await expect(page.locator('[data-task-list]')).toBeVisible();
   await page.getByRole('tab', { name: '导图', exact: true }).click();
   await expect(percent).toHaveText(saved!);
   await agrees();

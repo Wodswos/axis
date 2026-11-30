@@ -36,10 +36,12 @@ self.addEventListener('fetch', (event) => {
     return;
   }
   if (!url.pathname.startsWith('/assets/') && !SHELL.includes(url.pathname) && !url.pathname.startsWith('/icons/')) return;
-  event.respondWith(caches.match(event.request).then(async (cached) => {
+  // Shell links carry UI version queries; their canonical paths are precached.
+  const cacheKey = SHELL.includes(url.pathname) ? url.pathname : event.request;
+  event.respondWith(caches.match(cacheKey).then(async (cached) => {
     if (cached) return cached;
     const response = await fetch(event.request);
-    if (response.ok) { const copy = response.clone(); event.waitUntil(caches.open(VERSION).then((cache) => cache.put(event.request, copy))); }
+    if (response.ok) { const copy = response.clone(); event.waitUntil(caches.open(VERSION).then((cache) => cache.put(cacheKey, copy))); }
     return response;
   }));
 });

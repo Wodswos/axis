@@ -103,6 +103,8 @@ Playwright 为每次运行生成临时数据目录，并通过内部环境变量
 
 CI 的 Chromium 和 WebKit 独立完成，不因另一个浏览器失败而提前取消。失败时下载对应的 `playwright-chromium`／`playwright-webkit` artifact，查看 HTML 报告、截图和 `trace.zip`（`pnpm --filter @nexus/e2e exec playwright show-trace <trace.zip>`）。保留失败证据，不通过跳过用例或全局重试掩盖错误。按测试目标等待进程启动、页面恢复和画布稳定后再交互；日期／状态与布局断言以当前产品规则及 UI 工程规范为准。
 
+触屏用例使用 Playwright 的 `hasTouch`／`touchscreen`，不依赖 Chromium 专有 CDP；只有原生剪贴板权限自动化限定 Chromium，粘贴事件、HTTP 复制／粘贴回退仍在两种浏览器验证。使用请求模拟的用例关闭 Service Worker，避免缓存接管请求。离线回归通过单独的本地 TCP 代理切断真实 HTTP／WebSocket 连接，再验证首次刷新、账号数据和未访问视图；不使用 WebKit 会提前拒绝导航的 `setOffline`。离线预缓存包含默认 UI 字体和带版本参数的应用清单；可选大字体仍按需缓存。
+
 仓库中的旧 `repro-*`、`shot-*`、`e2e/flows.mjs` 等为历史手工诊断脚本,部分假定旧协议或指定测试账号,不属于回归入口;运行前检查脚本目标,仅用于独立测试实例。
 
 ## macOS 桌面壳

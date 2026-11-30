@@ -64,6 +64,7 @@ test('mobile drawer follows the visible frame when browser chrome reduces the vi
     Object.defineProperty(window.visualViewport!, 'height', { get: () => 620 });
   });
   await page.goto('/tasks');
+  await expect(page).toHaveURL(/view=list/);
   await page.getByRole('button', { name: '打开导航' }).click();
   await expect.poll(async () => (await page.locator('.workspace-sidebar').boundingBox())?.x).toBe(0);
   const drawer = (await page.locator('.workspace-sidebar').boundingBox())!;

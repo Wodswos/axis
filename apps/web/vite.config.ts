@@ -15,7 +15,11 @@ export default defineConfig({
     apply: 'build',
     // CSS-only lazy chunks are removed by Vite. Cache the final emitted assets.
     generateBundle: { order: 'post', handler(_options, bundle) {
-      const assets = Object.keys(bundle).filter((name) => /\.(?:js|css)$/.test(name)).map((name) => `/${name}`).sort();
+      // Default UI fonts must survive the first offline reload too. Optional
+      // document fonts (including large CJK families) stay cached on demand.
+      const assets = Object.keys(bundle)
+        .filter((name) => /\.(?:js|css)$/.test(name) || /\/(?:inter|jetbrains-mono)-[^/]+\.woff2$/.test(name))
+        .map((name) => `/${name}`).sort();
       const version = createHash('sha256').update(JSON.stringify(assets)).digest('hex').slice(0, 12);
       const source = readFileSync(path.join(root, 'public/sw.js'), 'utf8')
         .replace("'cortex-v3-dev'", `'cortex-v3-${version}'`)

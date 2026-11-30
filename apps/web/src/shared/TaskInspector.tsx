@@ -113,8 +113,9 @@ export const TaskInspector = forwardRef<TaskInspectorHandle, Props>(function Tas
       onKeyDown={(event) => {
         if (
           event.key !== 'Escape' ||
+          event.defaultPrevented ||
           isComposing(event) ||
-          (event.target as HTMLElement).matches('input[type="datetime-local"]')
+          (event.target as HTMLElement).closest('input[type="datetime-local"], [data-task-detail-portal], [data-date-editor]')
         )
           return;
         event.preventDefault();

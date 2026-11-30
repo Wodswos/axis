@@ -34,7 +34,9 @@ async function checkStates(page: Page, button: Locator) {
     await page.waitForTimeout(200);
     expect(await contrast(button), 'Pressed button contrast').toBeGreaterThanOrEqual(4.5);
   } finally { await page.mouse.move(0, 0); await page.mouse.up(); }
-  await button.focus(); await page.keyboard.press('Tab'); await page.keyboard.press('Shift+Tab');
+  // Enter keyboard modality, then focus the target independently of the engine's
+  // platform-specific tab order (Safari may skip buttons by default).
+  await page.keyboard.press('Tab'); await button.focus();
   await expect(button).toBeFocused();
   await expect(button).toHaveCSS('outline-width', '2px');
   await expect.poll(() => contrast(button), { message: 'Focused button contrast' }).toBeGreaterThanOrEqual(4.5);

@@ -78,6 +78,15 @@ test('one click hides or shows completed tasks in all five views and persists th
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
+async function alignGanttPixels(page: Page) {
+  const track = page.locator('[data-gantt-track]').first();
+  const width = (await track.boundingBox())!.width;
+  const aligned = Math.ceil(width / 28) * 28;
+  const viewport = page.viewportSize()!;
+  await page.setViewportSize({ ...viewport, width: viewport.width + Math.round(aligned - width) });
+  await expect.poll(async () => (await track.boundingBox())!.width).toBe(aligned);
+}
+
 test('Gantt handles keep the opposite endpoint stable across midnight, and moving one-sided tasks keeps their duration', async ({ page }) => {
   // An integral day width keeps a six-hour mouse movement representable in
   // WebKit, which rounds injected mouse coordinates to device pixels.
@@ -87,6 +96,7 @@ test('Gantt handles keep the opposite endpoint stable across midnight, and movin
   const open = async () => {
     await page.goto('/tasks?view=gantt');
     await expect(page.locator('[data-gantt-bar="due_only"]')).toBeVisible();
+    await alignGanttPixels(page);
   };
   const drag = async (id: string, mode: 'start' | 'end' | 'move', dayDelta: number) => {
     const bar = page.locator(`[data-gantt-bar="${id}"]`);
@@ -94,7 +104,7 @@ test('Gantt handles keep the opposite endpoint stable across midnight, and movin
     const handle = mode === 'move' ? bar : bar.getByTitle(mode === 'start' ? '拖动调整开始时间(5 分钟粒度)' : '拖动调整截止时间(5 分钟粒度)', { exact: true });
     const bounds = (await handle.boundingBox())!;
     const dayWidth = (await page.locator('[data-gantt-track]').first().boundingBox())!.width / 7;
-    const x = bounds.x + bounds.width / 2, y = bounds.y + bounds.height / 2;
+    const x = Math.round(bounds.x + bounds.width / 2), y = Math.round(bounds.y + bounds.height / 2);
     await page.mouse.move(x, y); await page.mouse.down();
     await page.mouse.move(x + dayWidth * dayDelta, y, { steps: 12 });
     await expect.poll(async () => {
@@ -136,6 +146,8 @@ for (const scheme of ['light', 'dark'] as const) {
     ] });
     await page.goto('/tasks?view=gantt');
     const bar = page.locator('[data-gantt-bar="future_deadline"]');
+    await expect(bar).toBeVisible();
+    await alignGanttPixels(page);
     const paint = (target: Locator) => target.evaluate(element => {
       const style = getComputedStyle(element);
       return { background: style.backgroundColor, color: style.color };
@@ -145,7 +157,7 @@ for (const scheme of ['light', 'dark'] as const) {
     const handle = bar.getByTitle('拖动调整截止时间(5 分钟粒度)', { exact: true });
     const bounds = (await handle.boundingBox())!;
     const dayWidth = (await page.locator('[data-gantt-track]').first().boundingBox())!.width / 7;
-    const x = bounds.x + bounds.width / 2, y = bounds.y + bounds.height / 2;
+    const x = Math.round(bounds.x + bounds.width / 2), y = Math.round(bounds.y + bounds.height / 2);
     await page.mouse.move(x, y); await page.mouse.down();
     await page.mouse.move(x + dayWidth, y, { steps: 12 });
     await expect.poll(() => paint(bar)).toEqual(original);

@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { account, environment, environmentRoutes } from "../workspace-fixture";
 import { applyConversationEvent } from '../../apps/web/src/features/work/conversation';
+test.use({ serviceWorkers: 'block' });
 import {
   agentRoutes,
   nativeAgent,

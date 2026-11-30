@@ -80,7 +80,7 @@ test('press selection preserves modifier toggles and selected batches while node
   await expect(beta.getByRole('checkbox', { name: '标记未完成', exact: true })).toBeVisible();
 });
 
-test('help and configuration close on real blank-canvas clicks, including touch, despite canvas event handling', async ({ page }) => {
+test('help and configuration close on real blank-canvas clicks despite canvas event handling', async ({ page }) => {
   await seed(page, [project, task('child', { parentId: 'project' })]);
   await page.goto('/tasks?project=project&view=mindmap');
   const help = page.locator('details[aria-label="导图操作说明"]');
@@ -98,15 +98,6 @@ test('help and configuration close on real blank-canvas clicks, including touch,
   const box = (await canvas(page).boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, box.y + 30);
   await expect(page.getByRole('dialog', { name: '导图配置', exact: true })).toHaveCount(0);
-  await page.setViewportSize({ width: 390, height: 844 });
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true });
-  await summary.click();
-  const mobile = (await canvas(page).boundingBox())!;
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: mobile.x + mobile.width - 12, y: mobile.y + 20 }] });
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  await expect(help).not.toHaveAttribute('open', '');
-  await cdp.detach();
 });
 
 test('selection is immediate without measuring the whole map, moving the camera or treating small pointer jitter as task edits', async ({ page }) => {
@@ -157,7 +148,7 @@ test('selection is immediate without measuring the whole map, moving the camera 
   for (const original of children) expect(data.tasks.find((item: any) => item.id === original.id)).toMatchObject({ title: original.title, parentId: 'project', order: original.order });
 });
 
-test('project actions appear on hover or keyboard focus within one selected row, retain right-click access and remain visible on touch', async ({ page }, testInfo) => {
+test('project actions appear on hover or keyboard focus within one selected row and retain right-click access', async ({ page }, testInfo) => {
   await seed(page, [project, task('other', { title: 'Other', kind: 'node', project: true })]);
   await page.goto('/tasks?project=project');
   const row = page.locator('[data-project-row="project"]');
@@ -190,13 +181,29 @@ test('project actions appear on hover or keyboard focus within one selected row,
   await expect(page.getByRole('button', { name: '编辑项目', exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
   await page.screenshot({ path: testInfo.outputPath('project-selected-row.png') });
-  await page.setViewportSize({ width: 390, height: 844 });
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true });
-  await page.getByRole('button', { name: '打开导航', exact: true }).click();
-  await expect(menu).toHaveCSS('opacity', '1');
-  await expect(grip).toHaveCSS('opacity', '1');
-  await cdp.detach();
+});
+
+test.describe('touch mindmap controls', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+  test('a native blank-canvas tap dismisses help', async ({ page }) => {
+    await seed(page, [project, task('child', { parentId: 'project' })]);
+    await page.goto('/tasks?project=project&view=mindmap');
+    const help = page.locator('details[aria-label="导图操作说明"]');
+    await help.locator('summary').tap();
+    await expect(help).toHaveAttribute('open', '');
+    const box = (await canvas(page).boundingBox())!;
+    await page.touchscreen.tap(box.x + box.width - 12, box.y + 20);
+    await expect(help).not.toHaveAttribute('open', '');
+  });
+  test('project menu and sort grip stay visible without hover', async ({ page }) => {
+    await seed(page, [project]);
+    await page.goto('/tasks?project=project&view=list');
+    await expect(page.getByRole('heading', { name: 'Project', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: '打开导航', exact: true }).tap();
+    const row = page.locator('[data-project-row="project"]');
+    await expect(row.getByRole('button', { name: '项目 Project 菜单', exact: true })).toHaveCSS('opacity', '1');
+    await expect(row.getByRole('button', { name: '拖动项目 Project 排序', exact: true })).toHaveCSS('opacity', '1');
+  });
 });
 
 test('deliberate node dragging still reparents tasks after the pointer passes the intent threshold', async ({ page }) => {

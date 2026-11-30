@@ -2,6 +2,7 @@ import { test, expect, type Page, type BrowserContext } from '@playwright/test';
 import { account, environment, environmentRoutes } from '../workspace-fixture';
 import { agentRoutes, nativeAgent } from '../agent-fixture';
 import { createHash } from 'node:crypto';
+test.use({ serviceWorkers: 'block' });
 
 async function openTerminal(page: Page, context: BrowserContext) {
   await account(context);
@@ -137,7 +138,8 @@ test('native paste and clipboard-button paste each send exactly once', async ({ 
   await expect(page.getByRole('textbox', { name: '粘贴到终端的内容' })).toHaveCount(0);
 });
 
-test('browser clipboard shortcuts work with a real clipboard and the HTTP copy fallback', async ({ page, context }) => {
+test('browser clipboard shortcuts work with a real clipboard and the HTTP copy fallback', async ({ page, context, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Playwright only exposes native clipboard permission automation in Chromium; synthetic and HTTP fallback paste/copy run in both engines.');
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   const { frames, input } = await openTerminal(page, context);
   await page.evaluate(() => navigator.clipboard.writeText('real clipboard 中文'));

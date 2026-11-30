@@ -255,6 +255,17 @@ function MindMapInner({
     useUI.getState().selectTask(mobile ? id : null);
     setNodes(previous => previous.map(node => !!node.selected === (node.id === id) ? node : { ...node, selected: node.id === id }));
   }, [byId, setNodes]);
+  useEffect(() => {
+    const query = window.matchMedia('(max-width: 767px)');
+    const change = () => {
+      if (!query.matches || !sideOpenRef.current || !selectedTask) return;
+      setSideOpen(false);
+      useUI.getState().selectTask(selectedTask.id);
+    };
+    query.addEventListener('change', change);
+    change();
+    return () => query.removeEventListener('change', change);
+  }, [selectedTask]);
   const progress = useMemo(() => workProgress(tasks), [tasks]);
   const hiddenRoots = data.settings.hiddenRoots ?? EMPTY_IDS;
   const scopedTasks = useMemo(() => {

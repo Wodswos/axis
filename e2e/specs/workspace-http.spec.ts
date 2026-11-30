@@ -5,7 +5,6 @@ import { account, config, environment, tasks, workspace } from '../workspace-fix
 // localhost is a secure context even over HTTP; a private interface exercises the public-IP behavior.
 test.use({ serviceWorkers: 'block', launchOptions: {
   executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH,
-  args: ['--no-proxy-server'],
   env: { ...process.env, HTTP_PROXY: '', HTTPS_PROXY: '', ALL_PROXY: '', http_proxy: '', https_proxy: '', all_proxy: '', NO_PROXY: '*', no_proxy: '*' },
 } });
 

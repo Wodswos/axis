@@ -1,6 +1,7 @@
 import { expectSelectValue, selectValue } from '../controls';
 import { test, expect, type BrowserContext, type Page, type Locator } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
+import { offlineProxy } from '../offline-proxy';
 
 const password = 'fixture-password';
 let sequence = 0;
@@ -301,27 +302,33 @@ test('health + keyboard and native quick capture', async ({ page, request }) => 
   await expect(page.getByPlaceholder(/想到什么写什么/)).toBeVisible();
 });
 
-test('first offline reload retains account and unvisited lazy views', async ({ context, page }) => {
-  await account(context, 'offline');
-  await page.goto('/');
-  await ready(page);
-  await capture(page, 'offline account task');
-  await page.evaluate(async () => {
-    await navigator.serviceWorker.ready;
-    if (!navigator.serviceWorker.controller)
-      await new Promise<void>((resolve) =>
-        navigator.serviceWorker.addEventListener('controllerchange', () => resolve(), { once: true }),
-      );
-  });
-  await context.setOffline(true);
-  await page.reload();
-  await ready(page);
-  await page.goto('/inbox');
-  await expect(page.getByText('offline account task', { exact: true }).first()).toBeVisible();
-  await page.goto('/tasks?view=mindmap');
-  await expect(page.locator('.react-flow')).toBeVisible();
-  await page.goto('/tasks?view=timeline&scope=today');
-  await expect(page.getByTestId('day-scroll')).toBeVisible();
+test('first offline reload retains account and unvisited lazy views', async ({ context, page, baseURL }) => {
+  const proxy = await offlineProxy(baseURL!);
+  try {
+    await account(context, 'offline');
+    await page.goto(proxy.origin);
+    await ready(page);
+    await capture(page, 'offline account task');
+    await page.evaluate(async () => {
+      await navigator.serviceWorker.ready;
+      if (!navigator.serviceWorker.controller)
+        await new Promise<void>((resolve) =>
+          navigator.serviceWorker.addEventListener('controllerchange', () => resolve(), { once: true }),
+        );
+    });
+    await proxy.disconnect();
+    await expect(context.request.get(`${proxy.origin}/healthz`, { timeout: 2000 })).rejects.toThrow();
+    await page.reload();
+    await ready(page);
+    await page.goto(`${proxy.origin}/inbox`);
+    await expect(page.getByText('offline account task', { exact: true }).first()).toBeVisible();
+    await page.goto(`${proxy.origin}/tasks?view=mindmap`);
+    await expect(page.locator('.react-flow')).toBeVisible();
+    await page.goto(`${proxy.origin}/tasks?view=timeline&scope=today`);
+    await expect(page.getByTestId('day-scroll')).toBeVisible();
+  } finally {
+    await proxy.disconnect();
+  }
 });
 
 test('stale account tab cannot upload its documents under a new cookie', async ({ context, page }) => {

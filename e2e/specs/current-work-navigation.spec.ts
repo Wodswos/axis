@@ -7,6 +7,7 @@ import {
   environmentRoutes,
 } from "../workspace-fixture";
 import { agentRoutes, nativeAgent, agentEvent } from "../agent-fixture";
+test.use({ serviceWorkers: 'block' });
 
 async function setup(page: Page) {
   await environmentRoutes(page, [environment()]);
