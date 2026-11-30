@@ -20,7 +20,10 @@ async function seed(page: Page) {
   await page.goto('/tasks?project=batch_project&view=mindmap&scope=all');
   await expect(node(page, 'beta')).toBeVisible();
   await page.evaluate(async () => { await document.fonts.ready; });
-  await expect.poll(() => node(page, 'alpha').evaluate(el => el.getBoundingClientRect().height)).toBeGreaterThan(20);
+  // Visibility precedes the camera's initial centering. Screen-coordinate drags
+  // must wait for the saved initial viewport and stable, measured node bounds.
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('cortex:mindmap-position:v1:local:batch_project'))).not.toBeNull();
+  await node(page, 'alpha').click({ trial: true });
 }
 async function lasso(page: Page) {
   const a = (await node(page, 'alpha').boundingBox())!, b = (await node(page, 'beta').boundingBox())!;

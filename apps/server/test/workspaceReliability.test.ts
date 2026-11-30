@@ -71,12 +71,14 @@ describe('read-only remote path suggestions', () => {
 });
 
 describe('real tmux session targets', () => {
-  it('creates, registers, reuses and ends an owned shell using real tmux option targets', () => {
+  it('creates, registers, reuses and ends an owned shell using real tmux option targets', async () => {
     const { root, run, tmux } = fixture();
     const first = run(terminalScript('agent-1', 'nxt-agent-1', root));
     expect(first.status, first.stderr).toBe(0);
     const pane = parsePanes(first.stdout)[0]!;
-    expect(pane.directory).toBe(root);
+    // new-session returns before the forked shell necessarily completes chdir.
+    // Poll the real process metadata; an incorrect -c still fails this check.
+    await expect.poll(() => tmux('display-message', '-p', '-t', pane.id, '#{pane_current_path}').stdout.trim()).toBe(root);
     expect(tmux('show-options', '-v', '-t', pane.sessionId + ':', '@nexus_agent').stdout.trim()).toBe('agent-1');
     expect(parsePanes(run(terminalScript('agent-1', 'nxt-agent-1', root)).stdout)[0]?.id).toBe(pane.id);
     const mismatched = run(endTerminalScript('agent-1', { ...pane, pid: pane.pid + 1 }));

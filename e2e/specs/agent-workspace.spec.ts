@@ -411,7 +411,8 @@ test("global environment management creates a reusable template without binding 
     name: "销毁 Workspace",
     exact: true,
   });
-  await expect(destroy).toContainText("持久化目录和存储会保留");
+  await expect(destroy).toContainText("销毁实例后保留持久化数据");
+  await expect(destroy.getByRole('checkbox', { name: '同时删除保留数据', exact: true })).not.toBeChecked();
   await destroy.getByRole("button", { name: "取消", exact: true }).click();
   await page.screenshot({
     path: testInfo.outputPath("environment-management.png"),

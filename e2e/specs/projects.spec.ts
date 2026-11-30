@@ -72,7 +72,7 @@ test('project creation confirms once, preserves Chinese composition, opens an em
   expect(data.tasks.find((value: any) => value.title === 'first project action').parentId).toBe(root.id);
 });
 
-test('project views remember each project after navigation and reload, and keep the ordered selector beside a fixed title', async ({ page }) => {
+test('project views remember each project after navigation and reload, and keep the ordered selector beside a truncated title', async ({ page }) => {
   const longTitle = 'Project A with a title much longer than the title slot allows';
   await seed(page, { tasks: [task('a', longTitle, { kind: 'node' }), task('b', 'Project B', { kind: 'node' })] });
   await page.goto('/tasks?project=a');
@@ -80,8 +80,9 @@ test('project views remember each project after navigation and reload, and keep 
   const title = page.getByRole('heading', { name: longTitle, exact: true });
   const selector = (await views(page).boundingBox())!;
   const titleBox = (await title.boundingBox())!;
-  expect(titleBox.width).toBeLessThanOrEqual(160);
-  expect(selector.x - titleBox.x).toBeLessThan(200);
+  expect(titleBox.x + titleBox.width).toBeLessThanOrEqual(selector.x);
+  expect(Math.abs(selector.y + selector.height / 2 - titleBox.y - titleBox.height / 2)).toBeLessThan(2);
+  await expect(title).toHaveCSS('text-overflow', 'ellipsis');
   await views(page).getByRole('tab', { name: '导图', exact: true }).click();
   await projectNav(page).getByRole('link', { name: 'Project B', exact: true }).click();
   // An unvisited project always starts in list, independently of other projects' views.

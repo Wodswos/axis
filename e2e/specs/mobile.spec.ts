@@ -9,7 +9,7 @@ test('mobile navigation stays compact, keeps the home-indicator inset and moves 
   const bar = (await nav.boundingBox())!;
   expect(bar.height).toBeGreaterThanOrEqual(48);
   expect(bar.height).toBeLessThanOrEqual(49);
-  expect((await page.locator('header').boundingBox())!.height).toBe(40);
+  expect((await page.locator('header').boundingBox())!.height).toBe(52);
   await page.evaluate(() => {
     document.documentElement.style.setProperty('--app-safe-area-bottom', '34px');
   });
@@ -22,7 +22,8 @@ test('mobile navigation stays compact, keeps the home-indicator inset and moves 
   await expect(inbox).toBeHidden();
   await page.setViewportSize({ width: 1280, height: 900 });
   await expect(inbox).toBeVisible();
-  expect((await page.locator('header').boundingBox())!.height).toBe(48);
+  await expect(page.locator('header')).toBeHidden();
+  expect((await page.locator('[data-task-toolbar]').boundingBox())!.height).toBe(52);
 });
 
 test('mobile drawer covers the app frame and keeps its contents inside safe areas', async ({ page }) => {
@@ -48,7 +49,7 @@ test('mobile drawer covers the app frame and keeps its contents inside safe area
     expect(panel.y).toBe(0);
     expect(panel.x).toBe(0);
     expect(overlay).toEqual({ x: 0, y: 0, width: 390, height });
-    const brand = (await drawer.getByRole('link', { name: 'Nexus', exact: true }).boundingBox())!;
+    const brand = (await drawer.getByRole('link', { name: 'Nexus 我的工作空间', exact: true }).boundingBox())!;
     const account = (await drawer.getByRole('link', { name: '设置与账号', exact: true }).boundingBox())!;
     expect(brand.y).toBeGreaterThanOrEqual(59);
     expect(account.y + account.height).toBeLessThanOrEqual(height - 34);

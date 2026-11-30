@@ -100,7 +100,7 @@ test('morning progress stops the first reminder and the evening slot has its own
   await expect(reminder).toContainText('20:00');
   await expect(reminder).toContainText('今天 1/2');
   await reminder.getByRole('button', { name: '10 分钟后提醒', exact: true }).click();
-  await page.reload(); await expect(reminder).toHaveCount(0);
+  await page.reload(); await expect(row(page, 'twice')).toBeVisible(); await expect(reminder).toHaveCount(0);
   await page.clock.fastForward(600000); await expect(reminder).toContainText('20:00');
   await row(page, 'twice').getByRole('button', { name: '为 早晚阅读 打卡', exact: true }).click();
   await expect(reminder).toHaveCount(0);

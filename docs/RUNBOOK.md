@@ -99,6 +99,10 @@ corepack pnpm e2e
 
 `pnpm test` 包含真实本地 HTTP/WS 测试,使用临时 SQLite 和模拟 SSH 可执行文件,不会访问真实 SSH 主机。E2E 固定使用独立的临时服务,默认端口 39901,可通过 `E2E_PORT` 更改,不会复用已启动实例。Chromium 可通过 `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` 使用已有 headless shell。不要为测试清理部署的数据卷。
 
+Playwright 为每次运行生成临时数据目录，并通过内部环境变量 `NEXUS_E2E_DATA_DIR` 传给服务和测试进程；不要手动设置为已有数据目录。普通 Workspace／Agent UI 用例直接在该临时数据库准备独立账号和会话，避免批量注册耗尽同一 IP 的登录配额；注册、登录和账号切换用例仍经过真实 HTTP 接口，生产限流保持不变。服务退出时删除该临时目录。
+
+CI 的 Chromium 和 WebKit 独立完成，不因另一个浏览器失败而提前取消。失败时下载对应的 `playwright-chromium`／`playwright-webkit` artifact，查看 HTML 报告、截图和 `trace.zip`（`pnpm --filter @nexus/e2e exec playwright show-trace <trace.zip>`）。保留失败证据，不通过跳过用例或全局重试掩盖错误。按测试目标等待进程启动、页面恢复和画布稳定后再交互；日期／状态与布局断言以当前产品规则及 UI 工程规范为准。
+
 仓库中的旧 `repro-*`、`shot-*`、`e2e/flows.mjs` 等为历史手工诊断脚本,部分假定旧协议或指定测试账号,不属于回归入口;运行前检查脚本目标,仅用于独立测试实例。
 
 ## macOS 桌面壳

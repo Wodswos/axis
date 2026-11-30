@@ -1,4 +1,11 @@
 import { defineConfig } from '@playwright/test';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+// Inherited by the server, global setup and workers, including replacement workers.
+// Only test fixtures can access this directory; no seeding endpoint is exposed.
+process.env.NEXUS_E2E_DATA_DIR ??= mkdtempSync(join(tmpdir(), 'nexus-e2e-'));
 
 /**
  * E2E:跑在「真栈」上 —— 先起 server(含静态 web 构建产物),Playwright 直接打它。
@@ -11,9 +18,12 @@ export default defineConfig({
   workers: 1,
   timeout: 30_000,
   retries: 0,
+  reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: {
     baseURL: `http://127.0.0.1:${process.env.E2E_PORT ?? '39901'}`,
     timezoneId: 'Asia/Shanghai',
+    trace: 'retain-on-failure',
+    screenshot: 'only-on-failure',
   },
   webServer: {
     command: 'node server.mjs',

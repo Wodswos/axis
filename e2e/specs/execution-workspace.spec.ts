@@ -129,7 +129,7 @@ test('content-bearing middle nodes retain structure and inherit editable workspa
   await expect(dialog.getByLabel('基准分支或版本', { exact: true })).toHaveValue('experiment');
   const revision = dialog
     .getByLabel('基准分支或版本', { exact: true })
-    .locator('..');
+    .locator('xpath=ancestor::div[span[contains(., "来自")]][1]');
   await expect(revision).toContainText('来自 实验记录');
   await expect(dialog.getByLabel('Image', { exact: true })).toHaveValue(
     'node:22',
@@ -225,6 +225,7 @@ test('selects an existing Agent pane and preserves a failed request id for safe 
   let environment: any = null;
   const instructions: any[] = [],
     sends: any[] = [];
+  const unlinks: unknown[] = [];
   await page.route('**/api/workspaces/**', async (route) => {
     const request = route.request(),
       url = new URL(request.url());
@@ -267,14 +268,19 @@ test('selects an existing Agent pane and preserves a failed request id for safe 
   });
   await page.route('**/api/workspace-environments/**', async (route) => {
     const url = new URL(route.request().url());
-    if (route.request().method() === 'DELETE') environment = { ...environment, state: 'stopped' };
+    if (url.pathname.endsWith('/destroy') && route.request().method() === 'POST') {
+      unlinks.push(route.request().postDataJSON());
+      environment = { ...environment, state: 'stopped' };
+    }
     await route.fulfill({
       json: {
         data: url.pathname.endsWith('/panes')
           ? [pane]
           : url.pathname.endsWith('/output')
             ? 'Agent fixture output'
-            : environment,
+            : url.pathname.endsWith('/cleanup-plan')
+              ? { taskIds: ['workspace-leaf'], agents: [] }
+              : environment,
       },
     });
   });
@@ -343,9 +349,14 @@ test('selects an existing Agent pane and preserves a failed request id for safe 
   await workspace(page)
     .getByRole('button', { name: '解除关联', exact: true })
     .click();
+  const unlink = page.getByRole('dialog', { name: '解除 Workspace 关联', exact: true });
+  await expect(unlink).toContainText('外部会话、容器和数据保持原样');
+  expect(unlinks).toEqual([]);
+  await unlink.getByRole('button', { name: '确认解除关联', exact: true }).click();
   await expect(
-    workspace(page).getByText('已解除当前节点的 Workspace 关联', { exact: true }),
+    workspace(page).getByText('已解除 Workspace 关联', { exact: true }),
   ).toBeVisible();
+  expect(unlinks).toEqual([{ confirm: true, stopAgents: false, deleteData: false }]);
   await expect(
     workspace(page).getByRole('textbox', {
       name: '发送给 Agent 的指令',

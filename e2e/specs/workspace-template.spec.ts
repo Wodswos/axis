@@ -33,11 +33,12 @@ test('template groups repository settings, follows the base ref and edits defaul
   const root = dialog.getByLabel('持久化工作根目录', { exact: true });
   await expect(root).toHaveText('$HOME/.local/share/nexus/workspaces');
   await expect(dialog.getByRole('textbox', { name: '持久化工作根目录', exact: true })).toHaveCount(0);
-  await choose(page, dialog, '运行方式', '独立 Linux 用户');
+  await dialog.getByText('执行身份', { exact: true }).click();
+  await dialog.getByRole('checkbox', { name: '创建独立 Linux 用户', exact: true }).check();
   await expect(root).toHaveText('/var/lib/nexus/workspaces');
   await choose(page, dialog, '运行方式', 'Docker 容器');
   await expect(root).toHaveText('/workspace');
-  await choose(page, dialog, '运行方式', 'SSH 主机 / tmux');
+  await choose(page, dialog, '运行方式', 'SSH 主机');
   await dialog.getByRole('button', { name: '编辑持久化工作根目录', exact: true }).click();
   await root.fill('/srv/nexus');
   await dialog.getByRole('button', { name: '完成工作根目录编辑', exact: true }).click();

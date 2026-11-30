@@ -1,10 +1,13 @@
 import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const dataDir = mkdtempSync(join(tmpdir(), 'cortex-e2e-'));
+const dataDir = process.env.NEXUS_E2E_DATA_DIR;
+if (!dataDir || dirname(dataDir) !== tmpdir() || !basename(dataDir).startsWith('nexus-e2e-')) {
+  throw new Error('Run the isolated server through Playwright with its temporary fixture directory');
+}
 const child = spawn(process.execPath, [fileURLToPath(new URL('../apps/server/dist/index.js', import.meta.url))], {
   stdio: 'inherit',
   env: {

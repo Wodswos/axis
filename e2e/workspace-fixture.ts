@@ -1,4 +1,5 @@
 import { expect, type Page, type BrowserContext, type Locator } from '@playwright/test';
+import { seedAccount } from './seed-account';
 
 
 export const config = { runtime: 'ssh', serverId: 'agent-host', kubeConnectionId: '', image: '', repository: '', ref: '', directory: '/work', session: '', agentCommand: 'fixture-agent --acp', context: '', namespace: 'default', secretRef: '', imagePullSecret: '' };
@@ -12,8 +13,7 @@ export async function choose(page: Page, scope: Page | Locator, label: string, o
   await page.getByRole('option', { name: option, exact: true }).click();
 }
 export async function account(context: BrowserContext) {
-  const invite = await context.request.post('/api/invites', { headers: { Cookie: process.env.E2E_ADMIN_COOKIE! }, data: {} }).then((response) => response.json());
-  expect((await context.request.post('/api/auth/register', { data: { username: `agent_ui_${Date.now()}`, password: 'fixture-password', inviteCode: invite.code } })).ok()).toBe(true);
+  await seedAccount(context);
 }
 export function environment() { return { id: 'env-1', taskId: 'agent-task', config: { ...config, agentCommand: '' }, connectionHost: 'fixture@host.invalid', state: 'ready', managed: true, resourceId: '', session: 'nexus-fixture', directory: '/work', createdAt: 1, updatedAt: 1 }; }
 export async function environmentRoutes(page: Page, values: any[]) {

@@ -1012,7 +1012,8 @@ test('mobile navigation and task editing stay accessible without horizontal over
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
-test('calendar drag moves a task to another date', async ({ page }) => {
+for (const day of ['2026-11-04', '2026-11-30']) test(`calendar drag moves a task to another date from ${day}`, async ({ page }) => {
+  await page.clock.setFixedTime(new Date(`${day}T12:00:00+08:00`));
   await page.goto('/');
   await ready(page);
   const dates = await page.evaluate(() => {
@@ -1028,9 +1029,17 @@ test('calendar drag moves a task to another date', async ({ page }) => {
   await page.goto('/calendar');
   const source = page
     .locator(`[data-calendar-date="${dates.from}"]`)
-    .getByText('move this deadline', { exact: true });
+    .locator('[data-calendar-task="drag_date"]');
   const target = page.locator(`[data-calendar-date="${dates.to}"]`);
+  await target.scrollIntoViewIfNeeded();
   await source.dragTo(target);
-  await expect(target.getByText('move this deadline', { exact: true })).toBeVisible();
   await expect(page.getByRole('status', { name: '日历操作状态', exact: true })).toContainText('已移至');
+  // The month filter excludes a task moved into the next month, even though
+  // the grid includes adjacent dates. Open its month to verify it.
+  if (dates.from.slice(0, 7) !== dates.to.slice(0, 7)) {
+    await page.getByRole('button', { name: '下一个时间段', exact: true }).click();
+  }
+  await expect(target.getByText('move this deadline', { exact: true })).toBeVisible();
+  const data = await exported(page);
+  expect(data.data.tasks.find((value: any) => value.id === 'drag_date').dueAt).toBe(dates.stamp + 86400000);
 });

@@ -28,14 +28,14 @@ async function exported(page: Page) {
   return JSON.parse(await readFile((await (await downloading).path())!, 'utf8')).data;
 }
 
-test('clear dates removes a remaining start date and its week signal, persists through reload and changes date-filter membership', async ({ page }) => {
+test('clear dates removes a remaining start date and its running signal, persists through reload and changes date-filter membership', async ({ page }) => {
   await seed(page, [task('start_only', { title: '操作系统与并发基础', startAt: start, dueAt: null })]);
-  await expect(node(page, 'start_only').getByText('本周安排', { exact: true })).toBeVisible();
+  await expect(node(page, 'start_only').getByText('进行中', { exact: true })).toBeVisible();
   await clearDates(page, 'start_only');
-  await expect(node(page, 'start_only').getByText('本周安排', { exact: true })).toHaveCount(0);
+  await expect(node(page, 'start_only').getByText('进行中', { exact: true })).toHaveCount(0);
   await page.reload();
   await expect(node(page, 'start_only')).toBeVisible();
-  await expect(node(page, 'start_only').getByText('本周安排', { exact: true })).toHaveCount(0);
+  await expect(node(page, 'start_only').getByText('进行中', { exact: true })).toHaveCount(0);
   await page.getByRole('tab', { name: '列表', exact: true }).click();
   await page.getByRole('region', { name: '工作概览', exact: true }).getByRole('button', { name: '本周', exact: true }).click();
   await expect(page.locator('[data-row][data-task-id="start_only"]')).toHaveCount(0);
@@ -51,9 +51,9 @@ test('batch clearing both endpoints is a single undoable action and preserves un
   await node(page, 'beta').locator('[data-mind-title]').click({ modifiers: ['ControlOrMeta'] });
   await expect(page.locator('.react-flow__node.selected')).toHaveCount(2);
   await clearDates(page, 'alpha');
-  await expect(node(page, 'beta').getByText('本周安排', { exact: true })).toHaveCount(0);
+  await expect(node(page, 'beta').getByText('进行中', { exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: '撤销 (⌘Z)', exact: true }).click();
-  await expect(node(page, 'beta').getByText('本周安排', { exact: true })).toBeVisible();
+  await expect(node(page, 'beta').getByText('进行中', { exact: true })).toBeVisible();
   let data = await exported(page);
   expect(data.tasks.find((value: any) => value.id === 'alpha')).toMatchObject({ startAt: start, dueAt: due });
   expect(data.tasks.find((value: any) => value.id === 'beta')).toMatchObject({ startAt: start, dueAt: null });
@@ -86,12 +86,12 @@ test('cleared endpoints sync to another device and stay cleared after reloading 
     const second = await peer.newPage();
     await second.clock.setFixedTime(now);
     await second.goto('/tasks?project=project&view=mindmap&scope=all');
-    await expect(node(second, 'synced').getByText('本周安排', { exact: true })).toBeVisible({ timeout: 15000 });
+    await expect(node(second, 'synced').getByText('进行中', { exact: true })).toBeVisible({ timeout: 15000 });
     await clearDates(page, 'synced');
-    await expect(node(second, 'synced').getByText('本周安排', { exact: true })).toHaveCount(0);
+    await expect(node(second, 'synced').getByText('进行中', { exact: true })).toHaveCount(0);
     await second.reload();
     await expect(node(second, 'synced')).toBeVisible();
-    await expect(node(second, 'synced').getByText('本周安排', { exact: true })).toHaveCount(0);
+    await expect(node(second, 'synced').getByText('进行中', { exact: true })).toHaveCount(0);
     const data = await exported(second);
     expect(data.tasks.find((value: any) => value.id === 'synced')).toMatchObject({ startAt: null, dueAt: null });
   } finally { await peer.close(); }

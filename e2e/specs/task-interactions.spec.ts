@@ -140,7 +140,7 @@ for (const scheme of ['light', 'dark'] as const) {
       const style = getComputedStyle(element);
       return { background: style.backgroundColor, color: style.color };
     });
-    await expect(bar).toHaveAttribute('title', /进行中/);
+    await expect(bar).toHaveAttribute('title', /待办/);
     const original = await paint(bar);
     const handle = bar.getByTitle('拖动调整截止时间(5 分钟粒度)', { exact: true });
     const bounds = (await handle.boundingBox())!;
