@@ -36,6 +36,7 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
+trap 'exit 129' HUP
 
 is_current() {
   if [[ -n ${NEXUS_MAIN_REPOSITORY:-} ]]; then

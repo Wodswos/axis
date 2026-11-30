@@ -11,10 +11,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: production-deployment
-  cancel-in-progress: false
-
 jobs:
   revision:
     if: >-
@@ -41,6 +37,9 @@ jobs:
     needs: [revision, checks]
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    concurrency:
+      group: production-deployment
+      cancel-in-progress: false
     environment:
       name: production
       url: http://115.190.3.4:30090
