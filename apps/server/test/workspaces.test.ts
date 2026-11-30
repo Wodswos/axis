@@ -510,21 +510,24 @@ describe('runtime command safety', () => {
       const port = (server.address() as { port: number }).port;
       writeFileSync(
         join(dir, 'kubectl'),
-        `#!/bin/sh\nexec ${shellQuote(kubectlExecutable)} --server=http://127.0.0.1:${port} --kubeconfig=/dev/null "$@"\n`,
+        `#!/bin/sh\nexec ${shellQuote(kubectlExecutable)} --server=http://127.0.0.1:${port} --kubeconfig=/dev/null --request-timeout=10s "$@"\n`,
         { mode: 0o700 },
       );
       const script = stopRuntimeCommand(environmentFor('kubernetes'));
       const result = await new Promise<{ code: number | null; stderr: string }>(
         (resolve, reject) => {
           const child = spawn('sh', ['-c', script], {
-            env: { ...process.env, PATH: `${dir}:${process.env.PATH}` },
+            env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, HOME: dir, NO_PROXY: '127.0.0.1,localhost', no_proxy: '127.0.0.1,localhost' },
             stdio: ['ignore', 'ignore', 'pipe'],
+            detached: true,
           });
+          const stop = () => { try { process.kill(-child.pid!, 'SIGKILL'); } catch { /* Already exited. */ } };
+          cleanup.push(stop);
           let stderr = '';
           const timeout = setTimeout(() => {
-            child.kill('SIGKILL');
-            reject(new Error('Local mock Kubernetes request timed out'));
-          }, 5000);
+            stop();
+            reject(new Error(`Local mock Kubernetes request timed out: ${stderr}`));
+          }, 15000);
           child.stderr.on('data', (bytes) => {
             stderr += bytes;
           });
@@ -534,6 +537,8 @@ describe('runtime command safety', () => {
           });
           child.on('close', (code) => {
             clearTimeout(timeout);
+            const index = cleanup.indexOf(stop);
+            if (index >= 0) cleanup.splice(index, 1);
             resolve({ code, stderr });
           });
         },
@@ -542,13 +547,16 @@ describe('runtime command safety', () => {
       expect(received).toHaveLength(1);
       expect(received[0]).toMatchObject({
         method: 'DELETE',
-        url: '/api/v1/namespaces/default/pods/resource',
+        url: '/api/v1/namespaces/default/pods/resource?timeout=10s',
       });
       expect(JSON.parse(received[0]!.body)).toMatchObject({
         kind: 'DeleteOptions',
         preconditions: { uid: 'pod-uid' },
       });
     },
+    // A real CLI cold start competes with other suites on shared CI runners.
+    // Keep its own bounded timeout below Vitest's so diagnostics and cleanup run.
+    20000,
   );
   it('stops provisioning immediately when an existing resource belongs to another account', () => {
     const dir = mkdtempSync(join(tmpdir(), 'nexus-runtime-owner-'));
