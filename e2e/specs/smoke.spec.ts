@@ -29,6 +29,11 @@ async function account(context: BrowserContext, label: string) {
 }
 async function ready(page: Page) {
   await expect(page.getByRole('button', { name: /搜索或执行命令/ })).toBeVisible({ timeout: 15000 });
+  if (['/', '/work'].includes(new URL(page.url()).pathname)) {
+    await expect(page.getByRole('main', { name: '当前工作看板', exact: true })).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: /^正在读取工作进展…$/ })).toHaveCount(0);
+  }
+  await expect(page.getByRole('status').filter({ hasText: /^正在载入…$/ })).toHaveCount(0);
 }
 async function capture(page: Page, title: string) {
   await page.keyboard.press('n');

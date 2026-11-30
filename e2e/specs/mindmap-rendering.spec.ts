@@ -67,17 +67,28 @@ test('zoom percentage follows controls, gestures, restored cameras and a one-cli
   const percent = page.getByLabel('当前缩放比例', { exact: true });
   const actual = () => page.locator('.react-flow__viewport').evaluate((element) => `${Math.round(new DOMMatrix(getComputedStyle(element).transform).a * 100)}%`);
   const agrees = () => expect.poll(async () => (await percent.textContent()) === await actual()).toBe(true);
+  // Await camera initialization and gesture/animation completion. A matching
+  // rounded label alone can still describe an intermediate animation frame.
+  const persisted = () => expect.poll(() => page.evaluate(() => {
+    const position = JSON.parse(localStorage.getItem('cortex:mindmap-position:v1:local:serve') ?? 'null');
+    const element = document.querySelector('.react-flow__viewport');
+    return !!position && !!element && Math.abs(position.zoom - new DOMMatrix(getComputedStyle(element).transform).a) < 0.000001;
+  })).toBe(true);
   await expect(percent).toHaveText(/^[0-9]+%$/);
+  await persisted();
   await agrees();
   const initial = Number((await percent.textContent())!.replace('%', ''));
   await page.getByRole('button', { name: '缩小', exact: true }).click();
   await expect.poll(async () => Number((await percent.textContent())!.replace('%', ''))).toBeLessThan(initial);
+  await persisted();
   await agrees();
   await page.getByRole('button', { name: '恢复100%缩放', exact: true }).click();
   await expect(percent).toHaveText('100%');
+  await persisted();
   await agrees();
   await page.getByRole('button', { name: '放大', exact: true }).click();
   await expect.poll(async () => Number((await percent.textContent())!.replace('%', ''))).toBeGreaterThan(100);
+  await persisted();
   await agrees();
   const box = (await page.getByRole('region', { name: '任务导图画布', exact: true }).boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -86,9 +97,12 @@ test('zoom percentage follows controls, gestures, restored cameras and a one-cli
   await page.mouse.wheel(0, 150);
   await page.keyboard.up('Control');
   await expect.poll(() => percent.textContent()).not.toBe(beforePinch);
+  await persisted();
   await agrees();
+  const beforeFit = await percent.textContent();
   await page.getByRole('button', { name: '全局视图', exact: true }).click();
-  await page.waitForTimeout(350); // Explicit fit animation also writes the saved camera.
+  await expect.poll(() => percent.textContent()).not.toBe(beforeFit);
+  await persisted();
   await agrees();
   const saved = await percent.textContent();
   await expect.poll(() => page.evaluate(() => {
