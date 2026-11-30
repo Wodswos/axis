@@ -53,7 +53,7 @@ import { TaskDescription } from "@/shared/TaskDescription";
 import { useTaskTextDraft } from "@/shared/useTaskTextDraft";
 import { AgentQuestionForm } from "./AgentQuestionForm";
 import { AgentSuggestions } from "./AgentSuggestions";
-import { agentDiagnostic } from "./agentDiagnostics";
+import { agentDiagnostic, groupAgentDiagnostics, historicalConnectionDiagnostic } from "./agentDiagnostics";
 import { applyConversationEvent } from "./conversation";
 import { useTaskHref } from "./useTaskHref";
 import {
@@ -475,6 +475,7 @@ export function AgentThread({ id }: { id: string }) {
       source: EventSource | undefined,
       timer: ReturnType<typeof setTimeout>,
       flushTimer: ReturnType<typeof setTimeout> | undefined,
+      runTimer: ReturnType<typeof setTimeout> | undefined,
       buffer: AgentEvent[] = [];
     const current = () => !disposed && currentStore() === store;
     const flush = () => {
@@ -489,6 +490,14 @@ export function AgentThread({ id }: { id: string }) {
     const receive = (event: AgentEvent) => {
       if (event.id <= cursor.current) return;
       cursor.current = event.id;
+      if (event.kind === "user" || event.kind === "status") {
+        clearTimeout(runTimer);
+        runTimer = setTimeout(() => {
+          void agentWorkspaceApi.snapshot(id).then(page => {
+            if (current()) setSnapshot(old => old && old.sequence > page.sequence ? old : { ...old, ...page, items: old?.items ?? page.items, hasMore: old?.hasMore ?? page.hasMore, before: old?.before ?? page.before });
+          }).catch(() => {});
+        }, 80);
+      }
       if (event.kind === "status" && typeof event.data?.messageId !== "string")
         return;
       buffer.push(event);
@@ -607,6 +616,7 @@ export function AgentThread({ id }: { id: string }) {
       source?.close();
       clearTimeout(timer);
       clearTimeout(flushTimer);
+      clearTimeout(runTimer);
     };
   }, [id, store]);
   useLayoutEffect(() => {
@@ -757,12 +767,18 @@ export function AgentThread({ id }: { id: string }) {
     agent?.mode === "tmux"
       ? [...items].reverse().find((item) => item.kind === "terminal")?.id
       : undefined;
+  const lastCompletedAt = Math.max(0, ...(snapshot?.runs ?? []).filter(run => run.state === 'completed').map(run => run.updatedAt).filter(Number.isFinite));
+  const lastConnectedAt = Number.isFinite(agent?.connectionVerifiedAt) ? agent!.connectionVerifiedAt! : 0;
+  const lastRecoveryAt = Math.max(lastCompletedAt, lastConnectedAt);
+  const isDiagnostic = (item: ConversationItem) => (agent?.mode !== 'tmux' && item.kind === 'terminal') || historicalConnectionDiagnostic(item, lastRecoveryAt);
+  const diagnostics = items.filter(isDiagnostic);
+  const lastRun = [...(snapshot?.runs ?? [])].sort((a, b) => b.createdAt - a.createdAt)[0];
+  const runFailure = lastRun?.state === "failed" ? agentDiagnostic(lastRun.error || "本次执行失败，请查看对话中的错误信息") : undefined;
   const visibleItems = items.filter(
     (item) =>
       item.kind !== "status" &&
-      (agent?.mode !== "tmux" ||
-        item.kind !== "terminal" ||
-        item.id === latestTerminal),
+      !isDiagnostic(item) &&
+      (item.kind !== "terminal" || (agent?.mode === "tmux" && item.id === latestTerminal)),
   );
   if (!agent)
     return (
@@ -919,6 +935,16 @@ export function AgentThread({ id }: { id: string }) {
                   />
                 </div>
               ))}
+              {diagnostics.length > 0 && <details className="agent-tool">
+                <summary>诊断记录 · {diagnostics.length} 条</summary>
+                <p className="px-3 py-2 text-xs leading-5 text-muted">已保存的日志，不代表当前故障；当前状态见会话顶部，最近执行失败会在输入框上方提示。</p>
+                <div className="max-h-72 space-y-2 overflow-y-auto p-2">{groupAgentDiagnostics(diagnostics).map(group => <details key={group.key} className="agent-tool">
+                  <summary>{group.title}{group.items.length > 1 ? ` · ${group.items.length} 次` : ''}</summary>
+                  {group.items.every(item => historicalConnectionDiagnostic(item, lastRecoveryAt)) && <p className="px-3 pt-2 text-xs text-muted">历史连接提示 · {lastConnectedAt > lastCompletedAt ? '此后已重新建立会话连接' : '此后已有成功完成的执行'}</p>}
+                  {group.hint && <p className="px-3 py-2 text-xs leading-5 text-muted">{group.hint}</p>}
+                  {group.items.map(item => <div key={item.id}><time className="block px-3 pt-2 text-micro text-muted" dateTime={new Date(item.createdAt).toISOString()}>{new Date(item.createdAt).toLocaleString()}</time><pre>{agentDiagnostic(item.text).log}</pre></div>)}
+                </details>)}</div>
+              </details>}
               {visibleItems.length === 0 && (
                 <p className="py-10 text-center text-sm text-muted">
                   {agent.mode === "tmux"
@@ -958,6 +984,12 @@ export function AgentThread({ id }: { id: string }) {
                 {error || agent.error}
               </p>
             )}
+            {runFailure && !["running", "starting", "preparing"].includes(agent.state) && <details open className="mb-2 rounded-[var(--radius-md)] bg-[var(--bg-subtle)] px-3 py-2 text-xs">
+              <summary className="text-[var(--danger)]">{runFailure.hint ? runFailure.title : "本次执行失败"}</summary>
+              {runFailure.hint && <p className="mt-1 leading-5 text-muted">{runFailure.hint}</p>}
+              <p className="mt-1 max-h-24 overflow-y-auto whitespace-pre-wrap break-words text-muted">{runFailure.log}</p>
+            </details>}
+            {lastRun?.state === "cancelled" && agent.state === "idle" && <p className="mb-2 text-xs text-muted">上次执行已取消，可以发送消息继续。</p>}
             {uncertain.length > 0 && (
               <details className="agent-request mb-2" open>
                 <summary className="text-xs">

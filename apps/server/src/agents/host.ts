@@ -54,7 +54,7 @@ export class HostSession implements ProviderSession {
   private waiters = new Map<
     string,
     {
-      resolve: (value: { stopReason: string }) => void;
+      resolve: (value: { stopReason: string; error?: string }) => void;
       reject: (reason: Error) => void;
       accepted: (id?: string) => void;
     }
@@ -125,7 +125,8 @@ export class HostSession implements ProviderSession {
     if (["completed", "cancelled", "failed"].includes(run.state)) {
       wait.resolve(
         run.result ?? {
-          stopReason: run.state === "cancelled" ? "cancelled" : "end_turn",
+          stopReason: run.state === "cancelled" ? "cancelled" : run.state === "failed" ? "failed" : "end_turn",
+          error: run.error,
         },
       );
       this.waiters.delete(run.id);
@@ -136,10 +137,10 @@ export class HostSession implements ProviderSession {
   }
   async turn(text: string, runId: string, accepted: (id?: string) => void) {
     const operation = await this.rpc.call("host/turn", { text, runId });
-    return new Promise<{ stopReason: string }>((resolve, reject) => {
+    return new Promise<{ stopReason: string; error?: string }>((resolve, reject) => {
       this.waiters.set(runId, { resolve, reject, accepted });
       this.finish(
-        ["completed", "cancelled", "unknown"].includes(operation.state)
+        ["completed", "cancelled", "failed", "unknown"].includes(operation.state)
           ? operation
           : (this.results.get(runId) ?? operation),
       );

@@ -29,6 +29,16 @@ function fixture(agentProxy?: { url: string; noProxy: string }) {
 }
 
 describe('Agent SSH credential inheritance', () => {
+  it('limits path hints to the account-owned SSH host and validates its execution identity', async () => {
+    const { dir, service } = fixture();
+    mkdirSync(join(dir, 'source-repo'));
+    expect(spawnSync('git', ['init', '-b', 'develop', join(dir, 'source-repo')]).status).toBe(0);
+    const result = await service.hostHints('alice', 'host', dir + '/source');
+    expect('entries' in result && result.entries[0]?.repository).toBe(true);
+    expect(await service.hostHints('alice', 'host', dir + '/source-repo', true)).toMatchObject({ valid: true, branch: 'develop' });
+    await expect(service.hostHints('bob', 'host', dir)).rejects.toThrow();
+    await expect(service.hostHints('alice', 'unknown', dir)).rejects.toThrow();
+  });
   it('injects account proxy defaults into the execution process without passing them as SSH options', async () => {
     const { secretRef, service, argsPath } = fixture({ url: 'http://127.0.0.1:7890', noProxy: 'internal.invalid' });
     writeFileSync(secretRef, 'HTTPS_PROXY=http://old-proxy.invalid\nhttps_proxy=http://old-proxy.invalid\n');

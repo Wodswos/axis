@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { Pencil, RotateCcw } from 'lucide-react';
 import { Button, Dialog, DialogContent, SelectField } from '@nexus/ui';
 import {
@@ -13,6 +13,7 @@ import {
 import { currentStore, useNexus, useNexusData } from '@nexus/crdt';
 import { useAuth } from '@/app/auth';
 import { agentWorkspaceApi, type WorkspaceProfileView } from './agentWorkspaceApi';
+import { RemotePathInput } from './RemotePathInput';
 import { KubernetesConnections } from './KubernetesConnections';
 
 const fieldNames: Record<keyof WorkspaceConfig, string> = {
@@ -84,6 +85,9 @@ export function WorkspaceConfiguration({
   const initialChoice = useRef(profileChoice);
   const [profileEditor, setProfileEditor] = useState<'new' | 'edit' | null>(manageProfile ? manageProfile === 'new' ? 'new' : 'edit' : null);
   const [profileName, setProfileName] = useState(manageProfile && manageProfile !== 'new' ? manageProfile.name : '');
+  const refsId = useId();
+  const [repositoryInfo, setRepositoryInfo] = useState<import('./agentWorkspaceApi').HostRepository>();
+  const hostPaths = ['ssh', 'linux-user'].includes(values.runtime) && !!values.serverId;
   const [editingRoot, setEditingRoot] = useState(false);
   const [deleteProfile, setDeleteProfile] = useState(false);
   const profileRequest = useRef<{ body: string; id: string }>();
@@ -271,17 +275,25 @@ export function WorkspaceConfiguration({
             ]}
             className="w-full"
           />
+        ) : key === 'localRepository' && hostPaths ? (
+          <RemotePathInput key={`${values.serverId}:${values.runtime}`} serverId={values.serverId} value={values.localRepository ?? ''} onChange={value => update(key, value)} label={fieldNames[key]} className={inputClass} repository onRepository={setRepositoryInfo} />
         ) : key === 'workRoot' ? (
           <div className="flex items-center gap-2">
-            {editingRoot ? <input aria-label={fieldNames[key]} autoFocus value={values.workRoot ?? ''} onChange={event => update(key, event.target.value)} placeholder={values.directory || workspaceDefaultRoot(values.runtime)} className={inputClass} />
+            {editingRoot && hostPaths ? <RemotePathInput serverId={values.serverId} value={values.workRoot ?? ''} onChange={value => update(key, value)} label={fieldNames[key]} className={inputClass} autoFocus /> : editingRoot ? <input aria-label={fieldNames[key]} autoFocus value={values.workRoot ?? ''} onChange={event => update(key, event.target.value)} placeholder={values.directory || workspaceDefaultRoot(values.runtime)} className={inputClass} />
               : <output aria-label={fieldNames[key]} className="min-w-0 flex-1 break-all rounded-[var(--radius-md)] bg-[var(--surface)] px-2.5 py-2 font-mono text-xs">{values.workRoot || values.directory || workspaceDefaultRoot(values.runtime)}</output>}
             <button type="button" aria-label={editingRoot ? '完成工作根目录编辑' : '编辑持久化工作根目录'} title={editingRoot ? '完成编辑' : '编辑'} disabled={busy} onClick={() => setEditingRoot(value => !value)} className="shrink-0 rounded-[var(--radius-sm)] p-2 text-muted hover:bg-[var(--surface)]">{editingRoot ? '完成' : <Pencil size={14} />}</button>
             {(editingRoot || values.workRoot) && <button type="button" aria-label="恢复默认工作根目录" title="恢复默认" disabled={busy} onClick={() => { update('workRoot', ''); setEditingRoot(false); }} className="shrink-0 rounded-[var(--radius-sm)] p-2 text-muted hover:bg-[var(--surface)]"><RotateCcw size={14} /></button>}
           </div>
         ) : key === 'prTarget' ? (
           <div className="space-y-1.5">
-            <input aria-label={fieldNames[key]} value={values.prTarget || values.ref} onChange={event => update(key, event.target.value === values.ref ? '' : event.target.value)} placeholder="自动采用仓库默认分支" className={inputClass} />
+            <input list={hostPaths ? refsId : undefined} aria-label={fieldNames[key]} value={values.prTarget || values.ref} onChange={event => update(key, event.target.value === values.ref ? '' : event.target.value)} placeholder="自动采用仓库默认分支" className={inputClass} />
             {values.prTarget && <button type="button" onClick={() => update('prTarget', '')} className="text-micro text-muted underline underline-offset-2">跟随基准分支</button>}
+          </div>
+        ) : key === 'ref' ? (
+          <div className="space-y-1.5">
+            <input aria-label={fieldNames[key]} list={hostPaths ? refsId : undefined} value={values.ref} onChange={event => update(key, event.target.value)} placeholder="留空使用仓库默认分支" className={inputClass} />
+            <datalist id={refsId}>{hostPaths && repositoryInfo?.refs.map(ref => <option key={ref} value={ref} />)}</datalist>
+            {hostPaths && repositoryInfo?.branch && values.ref !== repositoryInfo.branch && <button type="button" className="text-micro text-muted underline underline-offset-2" onClick={() => update('ref', repositoryInfo.branch!)}>使用当前分支 {repositoryInfo.branch}</button>}
           </div>
         ) : key === 'agentCommand' ? (
           <textarea
@@ -339,6 +351,7 @@ export function WorkspaceConfiguration({
       }}
     >
       <DialogContent
+        onEscapeKeyDown={event => { if ((event.target as HTMLElement)?.closest('[data-remote-path-open="true"]')) event.preventDefault(); }}
         title={manageProfile ? manageProfile === 'new' ? '创建 Workspace 模板' : '编辑 Workspace 模板' : 'Workspace 配置'}
         aria-describedby="workspace-config-description"
         className="top-[3dvh] z-[70] flex max-h-[94dvh] w-[min(96vw,680px)] flex-col overflow-hidden p-0 [&>div:first-child]:mb-0 [&>div:first-child]:border-b [&>div:first-child]:border-[var(--border)] [&>div:first-child]:px-5 [&>div:first-child]:py-4"

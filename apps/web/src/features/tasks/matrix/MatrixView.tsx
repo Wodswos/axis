@@ -1,4 +1,5 @@
 import { TaskTitle } from '@/shared/TaskTitle';
+import { TaskAgentBadge } from '@/shared/TaskAgentBadge';
 import { workspaceTaskDefaults } from '../taskFilters';
 import React, { useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
@@ -177,6 +178,7 @@ function MatrixChip({ task, progress, focused }: { task: Task; progress: { done:
         aria-label="完成"
       />
       <span className={cn('min-w-0 flex-1 truncate', task.status === 'done' && 'line-through')}><TaskTitle title={task.title} /></span>
+      <TaskAgentBadge taskId={task.id} compact="mobile" />
       {progress.total > 0 && (
         <span className="text-[9px] text-muted">
           {progress.done}/{progress.total}

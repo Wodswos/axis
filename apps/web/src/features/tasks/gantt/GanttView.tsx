@@ -1,4 +1,5 @@
 import { TaskTitle, TaskTitleButton } from '@/shared/TaskTitle';
+import { TaskAgentBadge } from '@/shared/TaskAgentBadge';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { CalendarClock, ChevronRight, Minus, Plus, Folder, FileText } from 'lucide-react';
@@ -473,6 +474,7 @@ export function GanttView() {
                     >
                       <TaskTitle title={r.task.title} />
                     </TaskTitleButton>
+                    <TaskAgentBadge taskId={r.task.id} compact />
                   </div>
                   <div
                     data-gantt-track
@@ -598,7 +600,7 @@ export function GanttView() {
                 className="touch-none rounded-full glass px-2.5 py-1 text-micro text-foreground transition-all hover:border-[var(--border-strong)] active:scale-95"
                 title="拖到甘特图上排期;点按看详情"
               >
-                <TaskTitle title={t.title} />
+                <span className="inline-flex max-w-full items-center gap-1"><span className="truncate"><TaskTitle title={t.title} /></span><TaskAgentBadge taskId={t.id} compact passive /></span>
               </TaskTitleButton>
             ))}
           </div>

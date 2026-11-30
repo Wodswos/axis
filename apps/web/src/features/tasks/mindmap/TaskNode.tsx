@@ -1,4 +1,6 @@
 import { TaskTitle } from '@/shared/TaskTitle';
+import { TaskAgentBadge } from '@/shared/TaskAgentBadge';
+import { useTaskAgentActivities } from '@/shared/TaskAgentActivityProvider';
 import { pasteTaskTitle } from '@/shared/taskTitlePaste';
 import React, { useEffect, useLayoutEffect, useRef, useState, memo } from 'react';
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
@@ -36,7 +38,8 @@ export const TaskNode = memo(function TaskNode({ data, selected }: NodeProps<Nod
   const titleStyle = titleAppearance(task, depth, data.font);
   const [draft, setDraft] = useState(task.title);
   const footer = progress.total > 0 || !!data.signalLabel;
-  const liveMetrics = editing ? mindMetrics({ ...task, title: draft }, depth, footer, data.font, true) : metrics;
+  const activity = useTaskAgentActivities().has(task.id);
+  const liveMetrics = editing ? mindMetrics({ ...task, title: draft }, depth, footer, data.font, true, activity) : metrics;
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const finished = useRef(false);
   useEffect(() => {
@@ -99,6 +102,7 @@ export const TaskNode = memo(function TaskNode({ data, selected }: NodeProps<Nod
         {progress.total > 0 && <span className="shrink-0 tabular-nums">{progress.done}/{progress.total} 完成</span>}
         {data.signalLabel && <span className="min-w-0 truncate" style={{ color: data.attention ? 'var(--mind-warning)' : undefined }}>{data.signalLabel}</span>}
       </div>}
+      {activity && <div className="mt-1.5 flex"><TaskAgentBadge taskId={task.id} /></div>}
       {root && progress.total > 0 && <div className="mind-node-progress" role="progressbar" aria-label="节点完成进度" aria-valuemin={0} aria-valuemax={progress.total} aria-valuenow={progress.done}>
         <span style={{ width: `${100 * progress.done / progress.total}%` }} />
       </div>}

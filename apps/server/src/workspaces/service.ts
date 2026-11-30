@@ -1,3 +1,4 @@
+import { endTerminalScript } from "../agents/terminal";
 import { workspaceEnvironmentId, workspaceLaunchOperationId } from './identity';
 import { createHash, randomUUID } from 'node:crypto';
 import {
@@ -17,6 +18,7 @@ import { KubernetesClient, kubernetesIdentity } from './kubernetes';
 import { KubernetesConnections, KubernetesError } from './kubernetesConnections';
 import { agentLaunchLine, BOOTSTRAP_READER, openSshTransport, type AgentTransport, type AgentTransportOptions } from './transport';
 import { agentProxyEnvironment } from '../agentProxy';
+import { validateHostPath, hostPathsScript, parseHostPaths, hostRepositoryScript, parseHostRepository } from './hostPaths';
 import {
   bootstrapScript,
   createRuntimeCommand,
@@ -99,6 +101,7 @@ export class WorkspaceService {
       abort: AbortController;
     }
   >();
+  private cleaning = new Set<string>();
   private agentOperations = new Map<string, { userId: string; environmentKey: string; abort: AbortController; transport?: AgentTransport }>();
   private timer: ReturnType<typeof setInterval>;
   constructor(
@@ -142,6 +145,7 @@ export class WorkspaceService {
     return this.execute(userId, environment, inspectResourceCommand(environment.config, environment.resourceId), undefined, signal);
   }
   private verifiedIdentities=new Map<string,number>();
+  private verifyingIdentities = new Map<string, Promise<void>>();
   private async executeInside(userId: string, environment: WorkspaceEnvironment, command: string, input?: string, signal?: AbortSignal, timeoutMs = 12000): Promise<string> {
     await this.ensureExecutionIdentity(userId,environment);
     if (this.isDirect(environment.config)) return this.kubeClient(userId, environment).execute(environment, userId, command, input, signal, timeoutMs);
@@ -151,11 +155,30 @@ export class WorkspaceService {
     if(environment.config.runtime!=='ssh')return;
     const cacheKey=`${userId}:${environment.config.serverId}:${environment.connectionHost}`;
     if(Date.now()-(this.verifiedIdentities.get(cacheKey)??0)<30000)return;
+    const pending = this.verifyingIdentities.get(cacheKey);
+    if (pending) return pending;
+    const operation = this.verifyExecutionIdentity(userId, environment, cacheKey);
+    this.verifyingIdentities.set(cacheKey, operation);
+    try { await operation; } finally { this.verifyingIdentities.delete(cacheKey); }
+  }
+  private async verifyExecutionIdentity(userId: string, environment: WorkspaceEnvironment, cacheKey: string): Promise<void> {
     const identity=await this.execute(userId,environment,"printf 'NEXUS_UID=%s\\n' \"$(id -u)\"; printf 'NEXUS_MACHINE='; cat /etc/machine-id 2>/dev/null || hostname");
     const uid=/^NEXUS_UID=(\d+)$/m.exec(identity)?.[1],machine=/^NEXUS_MACHINE=(.+)$/m.exec(identity)?.[1];
     if(!uid||!machine)throw new WorkspaceError('无法确认执行身份，未启动 Agent',409);
     if(!this.db.claimExecutionIdentity(fingerprint([machine.trim(),uid]),userId))throw new WorkspaceError('此执行用户已被另一个 Nexus 账号使用；请配置独立 SSH 用户或隔离的容器／Pod',409);
     this.verifiedIdentities.set(cacheKey,Date.now());
+  }
+  beginCleanup(userId: string, id: string) {
+    const environment = this.environment(userId, id), key = `${userId}:${id}`;
+    this.assertNotCleaning(userId, id);
+    const remoteKey = environmentKey(userId, environment);
+    if (this.stopping.has(remoteKey) || this.checking.has(remoteKey) || [...this.active.values()].some(job => job.environmentKey === remoteKey)) throw new WorkspaceError('Workspace 仍在执行操作，请稍后重试', 409);
+    if (['queued', 'preparing'].includes(environment.state)) throw new WorkspaceError('Workspace 正在准备', 409);
+    this.cleaning.add(key);
+    return () => { this.cleaning.delete(key); };
+  }
+  private assertNotCleaning(userId: string, id: string) {
+    if (this.cleaning.has(`${userId}:${id}`)) throw new WorkspaceError('Workspace 正在销毁，请稍后重试', 409);
   }
   private acquireAgentOperation(userId: string, environment: WorkspaceEnvironment) {
     const key = environmentKey(userId, environment);
@@ -178,9 +201,11 @@ export class WorkspaceService {
     return agentProxyEnvironment(this.connection(userId, environment.config).agentProxy, process.env.PUBLIC_ORIGIN);
   }
   async openAgentTransport(userId: string, id: string, command: string, options: AgentTransportOptions = {}): Promise<AgentTransport> {
+    this.assertNotCleaning(userId, id);
     const environment = this.environment(userId, id);
 
     await this.ensureExecutionIdentity(userId,environment);
+    this.assertNotCleaning(userId, id);
     const launch = agentLaunchLine(command, { ...options, env: { ...this.agentProxyEnvironment(userId, environment), ...options.env }, directory: options.directory || environment.directory || undefined }, ['ssh', 'linux-user'].includes(environment.config.runtime) ? (environment.credentialFile || environment.config.secretRef) : undefined);
     const lease = this.acquireAgentOperation(userId, environment);
     const signal = options.signal ? AbortSignal.any([options.signal, lease.operation.abort.signal]) : lease.operation.abort.signal;
@@ -200,10 +225,12 @@ export class WorkspaceService {
   }
   /** Interactive attachment is account-scoped and does not own or terminate the pane. */
   async openTerminalTransport(userId: string, id: string, paneId: string, cols: number, rows: number, signal?: AbortSignal): Promise<AgentTransport> {
+    this.assertNotCleaning(userId, id);
     const environment = this.environment(userId, id);
 
     const pane = (await this.panes(userId, id)).find(value => value.id === paneId && !value.dead);
     if (!pane) throw new WorkspaceError('目标 pane 不属于此工作环境或已退出', 404);
+    this.assertNotCleaning(userId, id);
     const lease = this.acquireAgentOperation(userId, environment);
     const abort = signal ? AbortSignal.any([signal, lease.operation.abort.signal]) : lease.operation.abort.signal;
     const width = Math.floor(Math.max(20, Math.min(500, cols || 120))), height = Math.floor(Math.max(5, Math.min(300, rows || 36)));
@@ -259,6 +286,15 @@ export class WorkspaceService {
     if (this.isDirect(config)) normalized.namespace ||= this.cluster(userId, config).namespace;
     this.connectionIdentity(userId, normalized);
     return structuredClone(normalized);
+  }
+  async hostHints(userId: string, serverId: string, path: unknown, repository = false) {
+    let value: string;
+    try { value = validateHostPath(path ?? ''); } catch (error) { throw new WorkspaceError((error as Error).message); }
+    const config = { ...EMPTY_WORKSPACE, serverId }, connection = this.connection(userId, config);
+    const environment = { config, connectionHost: connection.host } as WorkspaceEnvironment;
+    await this.ensureExecutionIdentity(userId, environment);
+    const output = await this.execute(userId, environment, 'sh -s', repository ? hostRepositoryScript(value) : hostPathsScript(value), undefined, 8000);
+    return repository ? parseHostRepository(output) : parseHostPaths(output);
   }
   overview(userId: string, taskId: string, config: WorkspaceConfig) {
     const environments = this.db
@@ -553,6 +589,7 @@ export class WorkspaceService {
     },
   ): WorkspaceInstruction {
     this.readTask(userId, taskId);
+    this.assertNotCleaning(userId, body.environmentId);
     const environment = this.environment(userId, body.environmentId);
     if (environment.state !== 'ready')
       throw new WorkspaceError('请先选择可用环境');
@@ -611,6 +648,7 @@ export class WorkspaceService {
     return instruction;
   }
   async check(userId: string, id: string): Promise<WorkspaceEnvironment> {
+    this.assertNotCleaning(userId, id);
     const environment = this.environment(userId, id);
     const key = environmentKey(userId, environment);
     if (this.stopping.has(key) || this.checking.has(key))
@@ -662,7 +700,8 @@ export class WorkspaceService {
     void this.tick();
     return environment;
   }
-  async stop(userId: string, id: string): Promise<WorkspaceEnvironment> {
+  async stop(userId: string, id: string, cleanup = false): Promise<WorkspaceEnvironment> {
+    if (!cleanup) this.assertNotCleaning(userId, id);
     const environment = this.environment(userId, id);
     const key = environmentKey(userId, environment);
     if (environment.state === 'stopped') return environment;
@@ -690,8 +729,8 @@ export class WorkspaceService {
     });
     this.db.saveWorkspaceRecord(userId, 'environment', environment);
     try {
+      if (!queued) await this.stopManagedTerminals(userId,environment);
       if (environment.managed && !queued) {
-        await this.stopManagedTerminals(userId,environment);
         if (!['ssh', 'linux-user'].includes(environment.config.runtime)) {
           const output = await this.inspect(userId, environment);
           const identity = resourceIdentity(environment.config, output, userId, true);
@@ -763,18 +802,28 @@ export class WorkspaceService {
     if(environment.config.runtime!=='ssh')return;
     for(const agent of this.db.agentRecords<WorkspaceAgent>(userId).filter(agent=>agent.environmentId===environment.id)) {
       const panes=agent.terminalPanes??(agent.terminalPane?[agent.terminalPane]:[]);
-      for(const pane of panes) await this.executeInside(userId,environment,[
-        'set -eu',
-        `if command -v tmux >/dev/null && tmux has-session -t ${shellQuote('='+pane.session)} 2>/dev/null; then`,
-        `test "$(tmux display-message -p -t ${shellQuote(pane.id)} '#{pane_pid} #{pid}')" = ${shellQuote(`${pane.pid} ${pane.serverPid}`)}`,
-        `test "$(tmux show-option -qv -t ${shellQuote('='+pane.session)} @nexus_agent)" = ${shellQuote(agent.id)}`,
-        `tmux kill-session -t ${shellQuote('='+pane.session)}`,
-        'fi'
-      ].join('\n'));
+      for(const pane of panes) await this.executeInside(userId,environment,endTerminalScript(agent.id,pane));
       if(panes.length){agent.terminalPanes=[];agent.terminalPane=undefined;this.db.saveAgentRecord(userId,agent);}
     }
   }
-  private assertNoAgents(userId: string, environment: WorkspaceEnvironment) {
+  /** Called only after Agent termination has been confirmed; releases terminal viewers and detached SSH clients. */
+  async disconnectClients(userId: string, id: string) {
+    const environment = this.environment(userId, id), key = environmentKey(userId, environment);
+    if (this.db.agentRecords<WorkspaceAgent>(userId).some(a => a.environmentId === id && a.state !== 'stopped'))
+      throw new WorkspaceError('请先结束此环境中的 Agent', 409);
+    const connections = [...this.agentOperations.values()].filter(job => job.environmentKey === key && job.transport);
+    for (const connection of connections) { connection.abort.abort(); connection.transport!.close(); }
+    if (!connections.length) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([
+        Promise.all(connections.map(job => job.transport!.closed)),
+        new Promise((_, reject) => { timer = setTimeout(() => reject(new WorkspaceError('终端连接尚未关闭，请重试销毁', 409)), 5000); }),
+      ]);
+    } finally { clearTimeout(timer); }
+  }
+  private assertNoAgents(userId: string, environment: WorkspaceEnvironment, cleanup = false) {
+    if (!cleanup) this.assertNotCleaning(userId, environment.id);
     const key = environmentKey(userId, environment);
     if (this.db.agentRecords<WorkspaceAgent & {persistentHost?:boolean}>(userId).some((agent) => agent.environmentId === environment.id && (agent.persistentHost ? agent.state!=='stopped' : !['stopped', 'failed', 'disconnected', 'interrupted'].includes(agent.state))) || [...this.agentOperations.values()].some((job) => job.environmentKey === key)) throw new WorkspaceError('请先结束此环境中的 Agent', 409);
     if (this.stopping.has(key) || this.checking.has(key) || [...this.active.values()].some((job) => job.environmentKey === key)) throw new WorkspaceError('环境仍在执行操作', 409);
@@ -820,8 +869,13 @@ export class WorkspaceService {
   }
   private async withDataAccess<T>(userId: string, environment: WorkspaceEnvironment, operation: () => Promise<T>): Promise<T> {
     if (['ssh','linux-user'].includes(environment.config.runtime) || environment.state === 'ready') return operation();
+    if (environment.storage?.kind === 'ephemeral') {
+      const identity = resourceIdentity(environment.config, await this.inspect(userId, environment), userId);
+      if (environment.resourceUid && environment.resourceUid !== identity.uid) throw new WorkspaceError('实例已被替换，未清理数据', 409);
+      return operation();
+    }
     const pausedDocker = environment.config.runtime === 'docker' && environment.state === 'paused';
-    if (!pausedDocker && (!environment.storage || environment.storage.kind === 'ephemeral')) throw new WorkspaceError('环境未运行且没有可重新挂载的持久存储，请先恢复或明确放弃数据', 409);
+    if (!pausedDocker && !environment.storage) throw new WorkspaceError('环境未运行且没有可重新挂载的持久存储，请先恢复或明确放弃数据', 409);
     const originalId = environment.resourceId, originalUid = environment.resourceUid;
     const helperName = `nexus-check-${randomUUID().replaceAll('-', '')}`;
     let acquired = false, helperAttempted = false;
@@ -860,24 +914,40 @@ export class WorkspaceService {
       } finally { environment.resourceId = originalId; environment.resourceUid = originalUid; }
     }
   }
+  private async resolveLayoutRoot(userId: string, environment: WorkspaceEnvironment, preparing = false) {
+    if (environment.layoutVersion !== 2 || environment.config.runtime !== 'ssh' || environment.workRoot) return;
+    const output = await this.execute(userId, environment, 'printf \'NEXUS_HOME=%s\\n\' "${HOME:?}"');
+    const root = `${this.homeFromOutput(output)}/.local/share/nexus/workspaces/${environment.id}`;
+    if (!preparing) await this.execute(userId, environment, 'sh -s', [
+      'set -eu', `root=${shellQuote(root)}`,
+      '[ ! -L "$root" ] || { echo "Workspace 目录已被替换" >&2; exit 1; }',
+      `if [ -e "$root" ]; then test "$(cat "$root/.nexus-workspace")" = ${shellQuote(environment.id)} || { echo "无法确认 Workspace 目录归属" >&2; exit 1; }; fi`,
+    ].join('\n'));
+    environment.workRoot = root;
+    environment.directory ||= root + '/repo';
+    if (environment.storage?.kind === 'directory') environment.storage.mountRoot = root;
+    this.db.saveWorkspaceRecord(userId, 'environment', environment);
+  }
   async gitState(userId: string, id: string): Promise<WorkspaceGitState> {
     const environment = this.environment(userId, id), key = environmentKey(userId, environment);
     if (this.stopping.has(key) || this.checking.has(key)) throw new WorkspaceError('环境正在执行操作', 409);
     if (['queued','preparing'].includes(environment.state) || environment.dataDeletedAt || environment.dataClearedAt) throw new WorkspaceError('此环境当前不能检查 Git 数据', 409);
     this.checking.add(key);
-    try { return await this.withDataAccess(userId, environment, async () => parseGitState(await this.executeInside(userId, environment, 'sh -s', gitStatusScript(environment), undefined, 30000))); }
+    try { await this.resolveLayoutRoot(userId, environment); return await this.withDataAccess(userId, environment, async () => parseGitState(await this.executeInside(userId, environment, 'sh -s', gitStatusScript(environment), undefined, 30000))); }
     finally { this.checking.delete(key); }
   }
-  async deleteData(userId: string, id: string, confirm: boolean, force = false): Promise<WorkspaceEnvironment> {
+  async deleteData(userId: string, id: string, confirm: boolean, force = false, cleanup = false): Promise<WorkspaceEnvironment> {
     const environment = this.environment(userId, id);
     if (!confirm) throw new WorkspaceError('删除数据需要明确确认', 400);
     if (!environment.managed) throw new WorkspaceError('外部环境的数据不由 Nexus 删除', 409);
     if (environment.dataDeletedAt) return environment;
     if (!environment.layoutVersion && ['ssh','linux-user'].includes(environment.config.runtime)) throw new WorkspaceError('旧主机环境没有受管目录标记，请手动核对和清理数据', 409);
-    this.assertNoAgents(userId, environment);
+    this.assertNoAgents(userId, environment, cleanup);
     if (['queued','preparing'].includes(environment.state)) throw new WorkspaceError('请先等待环境操作完成', 409);
     const key = environmentKey(userId, environment); this.stopping.add(key);
     try {
+      await this.resolveLayoutRoot(userId, environment);
+      await this.stopManagedTerminals(userId, environment);
       if (!environment.dataClearedAt) await this.withDataAccess(userId, environment, async () => {
         let state: WorkspaceGitState;
         try { state = parseGitState(await this.executeInside(userId, environment, 'sh -s', gitStatusScript(environment), undefined, 30000)); }
@@ -946,6 +1016,7 @@ export class WorkspaceService {
         job.userId,
         instruction?.environmentId ?? job.id,
       );
+      if (this.cleaning.has(`${job.userId}:${environment.id}`)) continue;
       const remoteKey = environmentKey(job.userId, environment);
       const target = instruction
         ? `${remoteKey}:${instruction.pane.serverPid}:${instruction.pane.id}`
@@ -983,7 +1054,7 @@ export class WorkspaceService {
     this.db.saveWorkspaceRecord(userId, 'environment', environment);
     let log = '';
     try {
-
+      await this.resolveLayoutRoot(userId, environment, true);
       if (!['ssh', 'linux-user'].includes(environment.config.runtime))
         environment.resourceId = `nexus-${environment.id}`;
       if (this.isDirect(environment.config)) {
@@ -1013,6 +1084,7 @@ export class WorkspaceService {
           environment.resourceUid = identity.uid;
         }
       }
+      this.db.saveWorkspaceRecord(userId, 'environment', environment);
       log += await this.executeInside(
         userId,
         environment,

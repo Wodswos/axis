@@ -172,8 +172,11 @@ svg.lucide { stroke-width: var(--icon-stroke); }
   outline: 2px solid var(--accent-primary);
   outline-offset: 1px;
 }
-:is(button, [role='button'], [role='tab']):not(:disabled):not([aria-disabled='true']):active {
-  background-color: var(--bg-active);
+/* Generic feedback is a fallback; component state colors keep their contrast. */
+@layer base {
+  :is(button, [role='button'], [role='tab']):not(:disabled):not([aria-disabled='true']):active {
+    background-color: var(--bg-active);
+  }
 }
 :is(button, input, textarea, select):disabled, [aria-disabled='true'], [data-disabled] {
   opacity: var(--opacity-disabled);
@@ -614,6 +617,38 @@ body::before {
 .task-markdown .document-section { margin: 1em 0; }
 
 /* Agent workbench: shared semantic surfaces, T3-style density and reading measure. */
+.task-agent-badge {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  height: var(--agent-badge-height);
+  padding-inline: var(--space-6);
+  border-radius: var(--radius-xs);
+  background: var(--agent-running-surface);
+  color: var(--agent-running-text);
+  font-size: var(--text-micro);
+  font-weight: var(--weight-control);
+  line-height: var(--leading-micro);
+  white-space: nowrap;
+  vertical-align: middle;
+  text-decoration: none;
+}
+.task-agent-badge[data-agent-activity='review'],
+.task-agent-badge[data-agent-activity='waiting'] { background: var(--agent-attention-surface); color: var(--agent-attention-text); }
+.task-agent-badge[data-agent-activity='error'] { background: var(--agent-error-surface); color: var(--agent-error-text); }
+button.task-agent-badge:hover { background: var(--bg-hover); }
+button.task-agent-badge[data-state='open'], button.task-agent-badge:active { background: var(--bg-active); }
+.task-agent-compact { padding-inline: var(--space-2); }
+.task-agent-compact .task-agent-label, .task-agent-compact .task-agent-count { display: none; }
+span.task-agent-compact { height: var(--icon-small); }
+@media (max-width: 767px) {
+  .task-agent-mobile { padding-inline: var(--space-4); }
+  .task-agent-mobile .task-agent-label, .task-agent-mobile .task-agent-count { display: none; }
+  button.task-agent-mobile, button.task-agent-compact { height: var(--pill-height); min-width: var(--space-24); }
+}
+
 .agent-shell { background:var(--background); color:var(--foreground); font-family:var(--font-sans,system-ui,sans-serif); }
 .agent-topbar { height:52px; min-height:52px; display:flex; align-items:center; gap:var(--space-12); padding:0 var(--space-20); border-bottom:1px solid var(--border-hairline); }
 .agent-reading { max-width:784px; margin-inline:auto; padding-inline:var(--space-24); }

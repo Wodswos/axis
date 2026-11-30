@@ -1,5 +1,13 @@
 # 部署与构建手册
 
+## 发布来源与 UI 保留
+
+线上 Web 和后端来自构建时打入 Docker 镜像的静态文件，不直接读取某个 Task 的 worktree。`docker-compose.yml` 从执行 Compose 的目录构建，默认镜像名为 `cortex-cortex`；发布时可先生成带版本的镜像，再将已验证的镜像标记为 `cortex-cortex`，通过 `docker compose --env-file .env.local up -d --no-build cortex` 替换服务。仅 `data/` 持久挂载，代码目录没有挂进容器。
+
+2026-11-28 的 Gemini UI 最初在其 Task worktree 构建，核心提交为 `a1478ff`，随后 PR #2 合入远端 `main`（`ce08d98`）。主工作区已包含该改版及后续可靠性修改，基于此工作区重新构建会保留 UI。若从缺少 UI 提交的旧分支重新构建，仍可能覆盖线上样式；Docker 自身不会自动合并源码。
+
+发布前应核对 `git fetch` 后的目标提交、未提交修改及当前线上镜像，保留源码差异和回滚标签。镜像的 revision 标签用于记录源码基点；存在未提交内容时，同时记录 dirty 状态与构建产物摘要，不能把基点 SHA 当作完整发布源码。构建／临时实例验证在停服务前完成，完整数据备份与替换流程见下文。
+
 ## 项目更名与兼容性
 
 产品与开发包已由 Cortex 更名为 Nexus,工作区包名使用 `@nexus/*`。

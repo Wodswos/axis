@@ -62,6 +62,7 @@ import { MapControls } from './MapControls';
 import { MapHelp } from './MapHelp';
 import { usePanSpeed } from './panSpeed';
 import { TaskNode, type MindNodeData } from './TaskNode';
+import { useTaskAgentActivities } from '@/shared/TaskAgentActivityProvider';
 import { layoutMindTree, mindMetrics, VIRTUAL_ROOT_ID } from './layout';
 import { useMindFonts } from './fonts';
 import { useMapViewport } from './viewport';
@@ -132,6 +133,7 @@ function MindMapInner({
   focusToolbar?: HTMLElement | null;
 }) {
   const data = useTaskViewData({ window: true, context: true });
+  const agentActivities = useTaskAgentActivities();
   const [filterParams] = useSearchParams();
   const location = useLocation();
   const { range } = useTaskWindow();
@@ -393,7 +395,7 @@ function MindMapInner({
       const item = pending.pop()!;
       const font = item.task.mindFontFamily ?? item.font;
       const footer = (progress.get(item.task.id)?.total ?? 0) > 0 || !!labelFor(item.task);
-      const metrics = mindMetrics(item.task, item.depth, footer, font);
+      const metrics = mindMetrics(item.task, item.depth, footer, font, false, agentActivities.has(item.task.id));
       metadata.set(item.task.id, { ...item, font, metrics });
       const previous = previousNodes.get(item.task.id);
       // Keep the last DOM measurement until ResizeObserver reports an actual size change.
@@ -452,7 +454,7 @@ function MindMapInner({
       });
     });
     setEdges(nextEdges);
-  }, [rootChildren, layoutRoots, layoutKids, childrenMap, edgeStyle, setNodes, setEdges, commitTitle, refocusWrapper, progress, signals, rootTaskId, fonts.revision, openDetails]);
+  }, [rootChildren, layoutRoots, layoutKids, childrenMap, edgeStyle, setNodes, setEdges, commitTitle, refocusWrapper, progress, signals, rootTaskId, fonts.revision, openDetails, agentActivities]);
 
   useEffect(() => {
     if (!draggingId.current) applyLayout();

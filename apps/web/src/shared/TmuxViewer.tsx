@@ -1,4 +1,4 @@
-import { terminalTheme } from '@nexus/ui';
+import { TerminalAppearanceControl, useTerminalAppearance } from './terminalAppearance';
 import React, { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { Terminal as XTerm } from '@xterm/xterm';
@@ -49,6 +49,8 @@ function TmuxSession({
 }) {
   const boxRef = useRef<HTMLDivElement>(null);
   const termRef = useRef<XTerm | null>(null);
+  const appearance = useTerminalAppearance();
+  useEffect(() => { if (termRef.current) termRef.current.options.theme = appearance.theme; }, [appearance.theme]);
   const wsRef = useRef<WebSocket | null>(null);
   const [status, setStatus] = useState<'connecting' | 'open' | 'closed' | 'error'>('connecting');
   const [reason, setReason] = useState<string | null>(null);
@@ -90,7 +92,7 @@ function TmuxSession({
       convertEol: false,
       // 右键 = 选中光标处单词(contextmenu 处理器随后复制它;无选区时右键不弹原生菜单)
       rightClickSelectsWord: true,
-      theme: terminalTheme(),
+      theme: appearance.theme,
     });
     const fit = new FitAddon();
     term.loadAddon(fit);
@@ -358,6 +360,7 @@ function TmuxSession({
         <span className="hidden truncate text-micro text-muted/50 md:inline">{server.host}</span>
         <div className="ml-auto flex items-center gap-1.5">
           {statusView}
+          <TerminalAppearanceControl {...appearance} />
           <span className="mx-1 h-4 w-px bg-[var(--border)]" />
           <button
             onClick={() => void newWindow()}
@@ -415,7 +418,7 @@ function TmuxSession({
       </div>
 
       {/* 终端主体 */}
-      <div ref={boxRef} className="min-h-0 flex-1 bg-[var(--terminal-bg)] px-2 py-1.5" />
+      <div ref={boxRef} data-terminal-theme={appearance.resolved} style={{ background: appearance.theme.background, colorScheme: appearance.resolved }} className="min-h-0 flex-1 px-2 py-1.5" />
 
       {/* 关闭窗口的两步确认(强杀进程,不可恢复,必须显式点确认) */}
       {confirmKill && (

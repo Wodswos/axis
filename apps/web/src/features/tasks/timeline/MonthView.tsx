@@ -1,4 +1,5 @@
 import { TaskTitle, TaskTitleButton } from '@/shared/TaskTitle';
+import { TaskAgentBadge } from '@/shared/TaskAgentBadge';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { cn, Dropdown, DropdownContent, DropdownItem, DropdownTrigger } from '@nexus/ui';
@@ -220,7 +221,8 @@ export function MonthView({
                     )}
                     style={{ background: item.done ? 'var(--muted-foreground)' : item.color }}
                   />
-                  <span className="truncate">{item.type === 'task' ? <TaskTitle title={item.title} /> : item.title}</span>
+                  <span className="min-w-0 flex-1 truncate">{item.type === 'task' ? <TaskTitle title={item.title} /> : item.title}</span>
+                  {item.taskId && <TaskAgentBadge taskId={item.taskId} compact passive />}
                 </TaskTitleButton>
               ))}
               {entries.length > visibleCount && (
@@ -251,6 +253,7 @@ export function MonthView({
                       }}>
                         <span className={cn('mt-1.5 h-1.5 w-1.5 shrink-0', item.type === 'task' ? 'rounded-full' : 'rounded-[var(--radius-xs)]')} style={{ background: item.done ? 'var(--muted-foreground)' : item.color }} />
                         <span className={cn('min-w-0 flex-1 break-words text-control leading-5', item.done && 'text-muted line-through')}>{item.type === 'task' ? <TaskTitle title={item.title} /> : item.title}</span>
+                        {item.taskId && <TaskAgentBadge taskId={item.taskId} passive />}
                         <span className="mt-0.5 shrink-0 text-micro leading-4 text-muted">{item.type === 'task' ? '任务' : '日程'}{item.done ? ' · 已完成' : ''}</span>
                       </DropdownItem>)}
                     </div>

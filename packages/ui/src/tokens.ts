@@ -11,6 +11,9 @@ export const UI_GEOMETRY = {
   gridDotSize: 1,
   edgeWidth: 1.5,
   edgeActiveWidth: 2,
+  agentBadgeHeight: 20,
+  agentBadgeGap: 6,
+  agentBadgeMinWidth: 96,
 } as const;
 
 /** Non-CSS APIs (xterm, native color inputs) need resolved semantic colors. */
@@ -18,11 +21,19 @@ export function tokenValue(name: string): string {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 }
 
-export function terminalTheme() {
+export function terminalTheme(mode = document.documentElement.classList.contains('dark') ? 'dark' : 'light') {
+  const color = (name: string) => tokenValue(`--terminal-${mode}-${name}`);
   return {
-    background: tokenValue('--terminal-bg'),
-    foreground: tokenValue('--terminal-text'),
-    cursor: tokenValue('--terminal-cursor'),
-    selectionBackground: tokenValue('--terminal-selection'),
+    background: color('bg'),
+    foreground: color('text'),
+    cursor: color('cursor'),
+    cursorAccent: color('bg'),
+    selectionBackground: color('selection'),
+    selectionInactiveBackground: color('selection'),
+    black: color('black'), red: color('red'), green: color('green'), yellow: color('yellow'),
+    blue: color('blue'), magenta: color('magenta'), cyan: color('cyan'), white: color('white'),
+    brightBlack: color('bright-black'), brightWhite: color('bright-white'),
+    brightRed: color('red'), brightGreen: color('green'), brightYellow: color('yellow'),
+    brightBlue: color('blue'), brightMagenta: color('magenta'), brightCyan: color('cyan'),
   };
 }

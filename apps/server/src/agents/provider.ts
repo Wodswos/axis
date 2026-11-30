@@ -23,7 +23,7 @@ export interface ProviderSession {
     text: string,
     runId: string,
     accepted: (nativeTurnId?: string) => void,
-  ): Promise<{ stopReason: string }>;
+  ): Promise<{ stopReason: string; error?: string }>;
   cancel(): Promise<void>;
   close(): void;
 }
@@ -166,7 +166,7 @@ class AcpSession implements ProviderSession {
     const result = await this.activeTurn;
     this.activeTurn = undefined;
     accepted();
-    return { stopReason: String(result?.stopReason ?? "end_turn") };
+    return { stopReason: String(result?.stopReason ?? "end_turn"), error: typeof result?.error === "string" ? result.error : result?.error?.message };
   }
   async cancel() {
     this.rpc.notify("session/cancel", { sessionId: this.sessionId });
@@ -205,7 +205,7 @@ class CodexSession implements ProviderSession {
     { stopReason: string; error?: string }
   >();
   private waiter?: {
-    resolve: (value: { stopReason: string }) => void;
+    resolve: (value: { stopReason: string; error?: string }) => void;
     reject: (error: Error) => void;
   };
   constructor(
@@ -403,7 +403,7 @@ class CodexSession implements ProviderSession {
       if (done.error) this.emit({ kind: "error", text: done.error });
       return done;
     }
-    return new Promise<{ stopReason: string }>((resolve, reject) => {
+    return new Promise<{ stopReason: string; error?: string }>((resolve, reject) => {
       this.waiter = { resolve, reject };
     });
   }

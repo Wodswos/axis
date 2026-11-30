@@ -56,6 +56,8 @@ export const agentSecuritySchemes = {
       "仅当前 Agent 与任务可用的短期执行凭据。由 Nexus 注入执行环境，不能访问业务 REST API 或启动远端命令。",
   },
 };
+const hierarchyNode = object({ id: text, title: text, parentId: { type: "string", nullable: true }, status: text, url: text });
+const hierarchy = object({ taskId: text, parentId: { type: "string", nullable: true }, depth: { type: "integer" }, path: { type: "array", items: hierarchyNode, description: "根节点到当前任务的有序路径，包含当前任务" }, children: { type: "array", items: hierarchyNode }, childrenLimit: { type: "integer", enum: [100] } });
 export const agentSchemas = {
   WorkspaceAgent: object({
     id: text,
@@ -70,6 +72,7 @@ export const agentSchemas = {
     model: text,
     terminalPolicy: { enum: ["on-demand", "create", "disabled"] },
     capabilities: { type: "object", additionalProperties: true },
+    connectionVerifiedAt: { type: "integer", readOnly: true, description: "最近一次原生会话握手成功的 Unix 毫秒时间；旧记录可能没有此字段，不代表执行完成" },
     prompt: text,
     directory: text,
     worktree: { type: "boolean" },
@@ -418,6 +421,7 @@ add(
     currentRound: ref("AgentRound"),
     roundHistory: { type: "array", items: ref("AgentRound") },
     reports: { type: "array", items: ref("AgentReport") },
+    hierarchy, hierarchyUrl: text,
     ancestors: { type: "array", items: { type: "object" } },
     children: { type: "array", items: { type: "object" } },
     resources: { type: "array", items: { type: "object" } },
@@ -790,3 +794,5 @@ add(
   ref("WorkspaceAgent"),
   object({ confirmDirectory: text }, ["confirmDirectory"]),
 );
+
+add("/api/agent-context/{id}/hierarchy", "get", "Agent 查询自身任务的层级与直接子任务", hierarchy, undefined, true);

@@ -1,4 +1,5 @@
 import { TaskTitle, TaskTitleButton } from '@/shared/TaskTitle';
+import { TaskAgentBadge } from '@/shared/TaskAgentBadge';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { GripHorizontal, Link2, Trash2, Unlink, Check, Clock } from 'lucide-react';
@@ -367,7 +368,8 @@ export function DayView({
                     title={`${t.dueAt != null ? '截止' : '开始'}:${fmtHM((t.dueAt ?? t.startAt)!)} · ${t.title || 'Untitled'}`}
                   >
                     <Clock className="h-3 w-3 shrink-0" style={{ color }} />
-                    <span className="truncate text-micro font-medium"><TaskTitle title={t.title} /></span>
+                    <span className="min-w-0 flex-1 truncate text-micro font-medium"><TaskTitle title={t.title} /></span>
+                    <TaskAgentBadge taskId={t.id} compact passive />
                     <span className="ml-auto shrink-0 text-[9px] tabular" style={{ color }}>
                       {fmtHM((t.dueAt ?? t.startAt)!)}
                     </span>
@@ -407,6 +409,7 @@ export function DayView({
                     >
                       {linked && <Link2 className="h-3 w-3 shrink-0" />}
                       <span className={cn('truncate', ev.completed && 'line-through')}>{ev.title}</span>
+                      {linked && <TaskAgentBadge taskId={linked.id} compact passive />}
                       <span className="ml-auto shrink-0 tabular opacity-70">
                         {fmtHM(dayStart + l.start * 60000)}
                       </span>
@@ -531,7 +534,7 @@ export function DayView({
             className="touch-none rounded-[var(--radius-md)] glass px-2.5 py-2 text-left text-xs text-foreground transition-all hover:border-[var(--border-strong)] active:scale-95"
             title="拖到时间轴上安排"
           >
-            <div className="truncate"><TaskTitle title={t.title} /></div>
+            <div className="flex items-center gap-1"><span className="min-w-0 flex-1 truncate"><TaskTitle title={t.title} /></span><TaskAgentBadge taskId={t.id} compact passive /></div>
             {t.estimateMin != null && <div className="mt-0.5 text-micro text-muted">{t.estimateMin}m</div>}
           </TaskTitleButton>
         ))}
@@ -561,7 +564,7 @@ export function DayView({
               onPointerDown={(e) => onChipPointerDown(e, t.id, t.title)}
               className="shrink-0 touch-none rounded-full glass px-3 py-1.5 text-xs active:scale-95"
             >
-              <TaskTitle title={t.title} />
+              <span className="inline-flex items-center gap-1"><TaskTitle title={t.title} /><TaskAgentBadge taskId={t.id} compact passive /></span>
             </TaskTitleButton>
           ))}
         </div>

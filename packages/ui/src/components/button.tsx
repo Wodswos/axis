@@ -8,12 +8,12 @@ const buttonVariants = cva(
     variants: {
       variant: {
         primary: 'bg-[var(--accent-solid)] text-inverse shadow-xs hover:bg-[var(--accent-hover)] active:bg-[var(--accent-pressed)]',
-        secondary: 'border border-[var(--border-default)] bg-[var(--bg-canvas)] text-foreground shadow-xs hover:bg-[var(--bg-hover)] hover:border-[var(--border-strong)]',
-        ghost: 'text-muted hover:text-foreground hover:bg-[var(--surface)]',
+        secondary: 'border border-[var(--border-default)] bg-[var(--bg-canvas)] text-foreground shadow-xs hover:bg-[var(--bg-hover)] hover:border-[var(--border-strong)] active:bg-[var(--bg-active)]',
+        ghost: 'text-muted hover:text-foreground hover:bg-[var(--surface)] active:bg-[var(--bg-active)]',
         outline:
-          'border border-[var(--border-default)] text-foreground hover:bg-[var(--bg-hover)] hover:border-[var(--border-strong)]',
+          'border border-[var(--border-default)] text-foreground hover:bg-[var(--bg-hover)] hover:border-[var(--border-strong)] active:bg-[var(--bg-active)]',
         danger:
-          'bg-[var(--danger)]/15 text-[var(--danger)] border border-[var(--danger)]/30 hover:bg-[var(--danger)]/25',
+          'bg-[var(--danger)]/15 text-[var(--danger)] border border-[var(--danger)]/30 hover:bg-[var(--danger)]/25 active:bg-[var(--danger)]/25',
         link: 'text-[var(--accent-from)] underline-offset-4 hover:underline',
       },
       size: {

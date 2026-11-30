@@ -8,9 +8,10 @@ import { tmpdir } from 'node:os';
 import { WebSocketServer, WebSocket } from 'ws';
 import { sshArgs, shellQuote, sshCredentialError, type SshConnection } from './connections';
 import { socketOriginAllowed, upgradeUrl, type WsIdentity } from './security';
+import { SshCommandQueue } from './sshConcurrency';
 
 export const SESSION_RE = /^[\w.:@$=-]{1,128}$/;
-const activeCommands = new Map<string, number>();
+const commandQueue = new SshCommandQueue();
 
 function sshEnvironment(connection: SshConnection): [NodeJS.ProcessEnv, () => void] {
   const env: NodeJS.ProcessEnv = { PATH: process.env.PATH, LANG: 'C.UTF-8' };
@@ -25,13 +26,14 @@ function sshEnvironment(connection: SshConnection): [NodeJS.ProcessEnv, () => vo
 export async function sshRun(connection: SshConnection, command: string, options: { input?: string; timeoutMs?: number; signal?: AbortSignal } = {}): Promise<{ code: number; stdout: string; stderr: string }> {
   const credentialError = sshCredentialError(connection);
   if (credentialError) return { code: -1, stdout: '', stderr: credentialError };
-  const count = activeCommands.get(connection.userId) ?? 0;
-  if (count >= 4 || [...activeCommands.values()].reduce((a, b) => a + b, 0) >= 32) {
-    return { code: -1, stdout: '', stderr: 'SSH 请求过多,请稍后重试' };
-  }
-  activeCommands.set(connection.userId, count + 1);
+  const deadline = Date.now() + (options.timeoutMs ?? 8000);
+  let release: () => void;
+  try { release = await commandQueue.acquire(connection.userId, Math.max(1, deadline - Date.now()), options.signal); }
+  catch (error) { return { code: -1, stdout: '', stderr: (error as Error).message }; }
   let dispose = () => {};
   try {
+    if (options.signal?.aborted) return { code: -1, stdout: '', stderr: 'SSH 操作已取消' };
+    if (Date.now() >= deadline) return { code: -1, stdout: '', stderr: 'SSH 请求超时' };
     const environment = sshEnvironment(connection);
     const env = environment[0];
     dispose = environment[1];
@@ -40,7 +42,7 @@ export async function sshRun(connection: SshConnection, command: string, options
       if (!connection.password) args.unshift('-o', 'BatchMode=yes');
       const child = spawn('ssh', [...args, command], { env, stdio: ['pipe', 'pipe', 'pipe'] });
       let stdout = '', stderr = '', finished = false;
-      const timer = setTimeout(() => { child.kill('SIGKILL'); finish(-1, 'SSH 请求超时'); }, options.timeoutMs ?? 8000);
+      const timer = setTimeout(() => { child.kill('SIGKILL'); finish(-1, 'SSH 请求超时'); }, Math.max(1, deadline - Date.now()));
       const abort = () => { child.kill('SIGKILL'); finish(-1, 'SSH 操作已取消'); };
       const finish = (code: number, error = '') => {
         if (finished) return;
@@ -63,8 +65,7 @@ export async function sshRun(connection: SshConnection, command: string, options
     });
   } finally {
     dispose();
-    const left = (activeCommands.get(connection.userId) ?? 1) - 1;
-    if (left) activeCommands.set(connection.userId, left); else activeCommands.delete(connection.userId);
+    release();
   }
 }
 

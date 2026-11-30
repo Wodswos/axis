@@ -49,6 +49,29 @@ UI 验收纠正：已实现工作台布局和相关功能，但尚未完成与 T
 
 因此不能把本次发布描述为“任意已有 CLI TUI 都能无损转成网页聊天”，也不能将设计中所有可选能力标记为已认证。可用产品在创建界面选择；缺安装／认证会给出具体启动错误，历史与目录仍保留。
 
+## 当前通信路径与故障区分
+
+```mermaid
+flowchart LR
+  Browser[网页对话] -->|REST 指令／SSE 事件| Nexus[Nexus 容器]
+  Nexus <-->|持久 SSH 通道| Host[执行主机上的 Nexus Agent 宿主]
+  Host <-->|stdio JSON-RPC| Codex[每个 Agent 独立的 codex app-server]
+  Codex <-->|执行用户配置的代理| Models[模型服务]
+  Terminal[网页终端 xterm] <-->|WebSocket| Nexus
+  Nexus <-->|独立 SSH PTY| Tmux[同工作目录的 tmux Shell]
+```
+
+图示为 SSH 环境的原生 Codex 路径。Docker 在 SSH 主机上通过容器 exec 进入；直连 Kubernetes 使用集群 exec 通道。浏览器不持有 SSH 或模型账号凭据。远端宿主保留执行过程和回执，Nexus 重启后重新连接，不重放初始任务。原生 Agent 的人工终端默认是同工作目录的 Shell；旧 tmux Agent 的终端才直接连接原 CLI。
+
+- `SSH 请求过多` 是 Nexus 短命令执行器原先每账号 4、全局 32 个并发的即时拒绝，不是模型请求限额。2026-11-28 改为同样并发上限的有限等待队列（每账号最多等待 32、全局 128），取消／超时请求不会再执行，等待时间计入总超时。相同执行身份的并发检查合并为一次；失败后可重试，账号归属验证不跳过。持久 Agent 通道及终端另有连接上限。
+- `failed to refresh available models: request timed out` 来自执行主机的 Codex 模型目录刷新。它与 SSH 限流是两条链路，不能仅凭 stderr 判断 turn 失败。排查时四个现有 Codex 进程均有代理变量；未携带凭据的目录请求经本地代理可快速获得 HTTP 401，只证明当时链路可达，不证明认证后的目录刷新成功。
+- 相同类型的模型诊断在 UI 中合并显示次数，展开后保留各条时间和完整原文；历史错误不等于当前执行状态，实际失败查看最近 Run。
+- `This conversation is read-only or unavailable; no operation was sent` 与 `open in another app` 是 Codex 会话占用保护，区别于文件系统的 read-only sandbox。Nexus 当前使用独立 stdio Provider，没有实现让外部 CLI 自动接入同一 Provider 的能力；从另一进程恢复相同历史 ID 不等于共用实时会话。
+
+官方文档提供 `codex --remote` 接入同一 App Server 的模式。要实现 Nexus／CLI 双入口，后续需设计共同会话端点、认证与 SSH 转发、完整事件订阅、审批响应仲裁及输入串行化，不能靠删除锁文件或启动两个独立 writer 达成。官方依据：[App Server](https://learn.chatgpt.com/docs/app-server)、[Codex 更新记录](https://learn.chatgpt.com/docs/changelog)。
+
+终端复制／粘贴支持用户触发的 Clipboard API 和 HTTP 降级：复制控件保留 xterm 选区，临时复制输入位于当前弹窗焦点范围内；剪贴板读取不可用时提供可编辑粘贴区，确认后才发送。保留原生粘贴和 bracketed-paste 语义，大文本按 WebSocket 帧限额分片。Mac 在应用接管鼠标时按 Option 强制选择，其他系统按 Shift；有选区时支持复制快捷键，无选区时 Ctrl+C 仍发送终端中断。
+
 ## 测试与发布
 
 - `apps/server/test/agentProvider.test.ts`：原生 Codex、Claude SDK 桥接、宿主 detach/reattach、幂等、孤儿进程与损坏状态。
@@ -119,3 +142,41 @@ UI 验收纠正：已实现工作台布局和相关功能，但尚未完成与 T
 验证：全量类型检查与构建通过；服务端 61 项相关回归及代理单测 1 项通过，新增同会话停止／恢复不重放的定向测试通过；前端单测 2 项、浏览器回归 15 项通过，最终目录切换和诊断调整再复验 4 项。截图检查覆盖创建窗口手机布局和代理设置。记录位于 `.preview.local/agent-startup-20261127/`。
 
 已部署 `nexus:agent-startup-20261127`。健康、线上 JS/CSS、公开 Guide／Swagger、匿名接口保护及已有会话只读请求通过。完整备份 `backups/agent-startup-20261127-112409-data.tgz`，回滚镜像 `nexus:rollback-agent-startup-20261127-112409`。任务、习惯、资源等语义数据与备份一致；重连客户端在服务器档案新增 `agentProxy` 字段，因此不能用全库二进制哈希一致来描述本次升级。原终端 Agent 保留运行，故障原生 Agent 的进程仅在明确恢复操作中替换。
+
+
+### Workspace 可靠性与任务层级（2026-11-28）
+
+- SSH 目录／仓库提示复用账号自有连接和 machine-id + UID 隔离；路径安全引用，只查询目录、Git 元信息与引用，禁用 Git hooks 和 fsmonitor。UI 防抖并丢弃跨主机、跨账号或过期请求结果。
+- Agent Prompt 增加 Task ID 和根至任务的层级路径，新增受相同执行凭据保护的 `GET /api/agent-context/:id/hierarchy`；完整上下文同时返回 `hierarchy` 与 `hierarchyUrl`。祖先正文、子任务和资源等旧字段保持兼容。
+- 销毁流程先确认影响与数据状态，阻止新消息／Agent／终端和并发环境操作，逐一结束 Agent、释放 SSH/终端连接，再销毁计算实例或清理数据。未确认远端停止时中止；保留对话、报告与失败现场。临时存储使用明确的数据删除路径，持久数据默认保留。
+- SSH 默认根目录在 bootstrap 前持久化；旧失败记录按执行用户 HOME 恢复目录时，必须校验实例所有权标记。Git 检查覆盖失败后留下的 repo；已删除目录允许幂等重试，其他所有权检查保留。
+- 人工终端使用带冒号的 tmux 会话目标，一次命令队列创建并设置 Agent 标记，直接返回完整 pane 身份登记。结束时校验 session ID、pane PID、server PID 与 Agent 标记；不接管未标记的同名会话。
+- 原生 turn 的失败原因贯穿 Provider、持久宿主和执行记录；失败不会转换为成功。诊断日志集中折叠，最后失败原因在对话输入器上方可见。模型目录刷新超时仅为诊断，不作为进程退出的证据。
+
+验证：全量类型检查、UI Token 检查与构建通过；全量单测 467 项通过、2 项可选外部集成跳过。随后补充真实 tmux 回归，最终服务端定向测试 47 项通过；浏览器关联回归 12 项通过，移动端目录提示调整后再复验 3 项。目录查询使用临时目录与真实 Git 仓库；删除保护、停止失败与幂等重试使用隔离夹具，未销毁生产 Workspace。
+
+发布保留同期 `a1478ff` 的 Slate／森林绿 UI 更新，镜像为 `nexus:workspace-reliability-20261128`。完整数据备份为 `backups/workspace-reliability-20261128-004322-data.tgz`，回滚镜像为 `nexus:rollback-workspace-reliability-20261128-004322`。部署前后用户、文档、服务器档案与普通 API Token 数量一致，文档快照摘要一致，既有 tmux、Shell 和 Agent 进程保留。
+
+生产检查覆盖健康、线上静态资源、Swagger／公开 Guide、匿名接口保护、现有 Agent 凭据读取层级、仓库与分支提示、Workspace 管理页及会话页。终端入口已连接并收到实际屏幕输出，浏览器截图确认 Shell 提示符可见，切回对话后历史回复可见；未向终端输入命令或向 Agent 发送测试任务。记录和截图位于 `.preview.local/workspace-reliability-20261128/`。
+
+现场修复仅针对已查明身份的遗留人工终端：复核会话 ID、pane PID、tmux server PID 和所属工作目录后补回缺失的归属标记，并登记原 pane；未重建会话或重启进程。最新 UI Agent 已有完整回复，核查时处于 idle；另一个同名旧实例因本地源仓库无效而未能启动。编译缓存 Agent 的历史执行曾遇到额度限制，后续执行已完成，不能把该历史失败视为其当前状态。
+
+### PR 整合、SSH 等待队列与终端剪贴板（2026-11-28）
+
+主工作区快进到 PR #2 的合并提交 `ce08d98`，没有冲突，未提交的可靠性修改完整保留。补充短 SSH 命令等待队列、并发身份查询合并、重复诊断聚合，以及终端复制／粘贴和 Mac Option 强制选择支持，行为见上文“当前通信路径与故障区分”。粘贴面板浮在终端上方，不改变终端尺寸或触发重连。
+
+全量类型检查、UI Token 检查和构建通过；服务端关联回归 56 项通过，新增身份合并测试后队列／可靠性专项 11 项通过（与前述回归有重叠）。前端诊断单测 2 项、浏览器 10 项通过，其中剪贴板覆盖真实浏览器剪贴板、HTTP 降级、原生粘贴、取消不发送、中文与 emoji 大文本分片及 Ctrl+C 中断。独立 tmpfs 容器验证发布包与全部 JS/CSS 文件摘要，随后生产只读验证现有会话、真实终端连接和粘贴面板；没有向生产终端或 Agent 发送测试内容。
+
+上线镜像 `nexus:session-reliability-20261128`，镜像 ID `sha256:933a32151a6add3a88d034e0769581f6798004d9a3703929f9fa201561af7bd2`。标签记录基点 `ce08d98` 与 dirty 状态，构建产物清单和源码差异保存在 `.preview.local/session-reliability-20261128/`。容器 healthy，任务文档摘要与账号／连接档案数量保持一致，已核查的四个原生 Codex 进程及原 tmux 进程保留。备份 `backups/session-reliability-20261128-143221-data.tgz`，回滚镜像 `nexus:rollback-session-reliability-20261128-143221`。
+
+### 终端配色、诊断恢复证据与架构图（2026-11-28）
+
+终端默认跟随应用主题，工具栏可选择浅色／深色，按账号在当前浏览器记忆；覆盖 Workspace 与旧 tmux 终端。使用共享语义色板，切换只更新 xterm 配置，不重连、不清屏、不发送用户输入。浮层菜单支持终端弹窗与窄屏布局。
+
+真实 UI Agent 的最后一次 SSH 繁忙发生在 00:43:31，模型列表超时发生在 01:47:01（Asia/Shanghai）；14:32 发布之后至本轮核查没有新增这些日志。历史错误不删除，主对话只将已有后续恢复证据的 SSH 繁忙记录归入「诊断记录」。恢复证据包括成功 Run 和新增的 `connectionVerifiedAt`（原生 Provider 握手成功时间）；不使用通用更新时间推断恢复。生产验证发现一条 SSH 错误发生于任务完成之后、重连之前，已补充该场景并按真实证据标注「此后已重新建立会话连接」。新错误和当前失败仍保持可见。
+
+新增 [通信与共享 App Server 架构图](APP_SERVER_ARCHITECTURE.md)，覆盖现状、消息时序、故障分层、共享实例模型、Workspace 自动选择与高级改选、CLI 双入口、旧会话迁移及生命周期。**本次没有迁移共享 App Server 运行时**：当前仍是每个原生 Agent 一个独立 App Server；共享实例、线程级凭据和多客户端审批仍属于文档中明确标记的迁移目标。
+
+验证：全量类型检查、UI Token 检查及构建通过；40 项服务端 Agent 回归、3 项诊断单测、14 项相关浏览器回归通过。15 张 Mermaid 图均实际渲染成功，已审查桌面浅色／深色和 390 px 终端截图。独立 tmpfs 容器校验健康与 48 个静态资源摘要。线上检查现有 Workspace／Agent 页面、终端连接、主题切换与真实历史归档均通过，未发送终端命令或 Agent 消息。
+
+最终镜像 `nexus:terminal-theme-architecture-20261128`，ID `sha256:a1057851fd98510abc380142f4c036f533a653a9409b31d2ee752d23e97b6a80`；完整备份 `backups/terminal-theme-architecture-20261128-151716-data.tgz`，回滚镜像 `nexus:rollback-terminal-theme-architecture-20261128-151716`。容器 healthy，任务文档摘要及账号／连接档案数量保持一致，已核查的原生 Codex、宿主及 tmux 进程保留。构建、截图、源码快照和验证记录位于 `.preview.local/terminal-theme-architecture-20261128/`。

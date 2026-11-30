@@ -68,6 +68,8 @@ export interface WorkspaceAgent {
   capabilities?: import('./agentRuntime').AgentCapabilities;
   sessionGeneration?: number;
   connectionState?: 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
+  /** Last successful native session handshake, not a generic record update. */
+  connectionVerifiedAt?: number;
   workArea?: import('./agentRuntime').AgentWorkArea;
   terminalPolicy?: 'on-demand' | 'create' | 'disabled';
   terminalPane?: WorkspacePane;
@@ -139,6 +141,7 @@ export interface AgentMessage {
   roundId?: string;
 }
 export const DEFAULT_AGENT_PROMPT = `你正在处理 Nexus 任务「{{task_title}}」。任务页面：{{task_url}}。
+任务 ID：{{task_id}}。层级（根节点 → 当前任务）：{{task_hierarchy}}。
 1. 每次收到工作指令，先通过 REST API GET {{task_context_url}}，读取最新任务正文及版本、祖先与子任务背景、关联资源、工作记录和未确认消息。历史记录仅供参考，不重放旧指令。处理消息后向 acknowledgeUrl 提交消息 ID。
 2. 每次 API 请求前读取 NEXUS_AGENT_TOKEN_FILE 指向的文件；未配置文件时使用 NEXUS_AGENT_TOKEN，以 Authorization: Bearer 认证。不要缓存或输出凭据。遇到 401 时重新读取文件，以原请求 ID 重试一次；仍失败则报告认证问题。
 3. 明确本次推进范围。仅有标题或关键信息不足时，先提出 1–3 个具体问题，再开展依赖答案的工作；信息充分则直接推进。提问和下一步建议的格式见上下文 interactionGuide。用户只要求讨论、设计或探索时，不扩大为代码实现。
@@ -157,7 +160,7 @@ export const AGENT_PRODUCT_PRESETS: readonly AgentProductPreset[] = [
   { id: 'custom-terminal', legacy: true, name: '自定义 Agent CLI', mode: 'tmux', command: '', description: '填写终端启动命令，或关联已运行 Agent 的 tmux pane。', verified: false },
 ];
 
-export function renderAgentPrompt(template: string, values: { taskTitle: string; taskUrl: string; contextUrl: string }): string {
-  const valuesByKey: Record<string, string> = { task_title: values.taskTitle, task_url: values.taskUrl, task_context_url: values.contextUrl };
-  return template.replace(/\{\{(task_title|task_url|task_context_url)\}\}/g, (_, key: string) => valuesByKey[key]!);
+export function renderAgentPrompt(template: string, values: { taskTitle: string; taskUrl: string; contextUrl: string; taskId?: string; taskHierarchy?: string }): string {
+  const valuesByKey: Record<string, string> = { task_title: values.taskTitle, task_url: values.taskUrl, task_context_url: values.contextUrl, task_id: values.taskId ?? "{{task_id}}", task_hierarchy: values.taskHierarchy ?? "{{task_hierarchy}}" };
+  return template.replace(/\{\{(task_title|task_url|task_context_url|task_id|task_hierarchy)\}\}/g, (_, key: string) => valuesByKey[key]!);
 }

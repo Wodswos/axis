@@ -1,11 +1,41 @@
 import { test, expect } from "@playwright/test";
 import { account, environment, environmentRoutes } from "../workspace-fixture";
+import { applyConversationEvent } from '../../apps/web/src/features/work/conversation';
 import {
   agentRoutes,
   nativeAgent,
   agentEvent,
   agentPanel,
 } from "../agent-fixture";
+
+for (const recovery of ['run', 'connection'] as const) test(`historical SSH errors fold after verified ${recovery} recovery; new failures stay visible`, async ({ page, context }) => {
+  await account(context);
+  await environmentRoutes(page, [environment()]);
+  const events = [
+    agentEvent(1, 'error', 'SSH 请求过多,请稍后重试'),
+    agentEvent(2, 'assistant', '已完成本次工作'),
+    agentEvent(4, 'error', 'SSH 等待队列已满，请稍后重试'),
+  ];
+  await agentRoutes(page, [{ ...nativeAgent(), connectionVerifiedAt: recovery === 'connection' ? 1003 : undefined }], events, async (route, path) => {
+    if (!path.endsWith('/conversation')) return false;
+    await route.fulfill({ json: { data: {
+      items: events.reduce(applyConversationEvent, []), sequence: 4, hasMore: false, messages: [],
+      runs: [{ id: 'success', state: 'completed', createdAt: 1000, updatedAt: recovery === 'run' ? 1003 : 1000 }],
+    } } });
+    return true;
+  });
+  await page.goto('/work/agents/agent-1');
+  const panel = agentPanel(page);
+  await expect(panel.getByText('已完成本次工作', { exact: true })).toBeVisible();
+  await expect(panel.getByRole('paragraph').filter({ hasText: /^SSH 操作暂时繁忙$/ })).toBeVisible();
+  await panel.getByText('查看原始错误', { exact: true }).click();
+  await expect(panel.getByText('SSH 等待队列已满，请稍后重试', { exact: true })).toBeVisible();
+  await expect(panel.getByText('SSH 请求过多,请稍后重试', { exact: true })).toBeHidden();
+  await panel.getByText('诊断记录 · 1 条', { exact: true }).click();
+  await panel.locator('summary').filter({ hasText: 'SSH 操作暂时繁忙' }).click();
+  await expect(panel.getByText(`历史连接提示 · ${recovery === 'run' ? '此后已有成功完成的执行' : '此后已重新建立会话连接'}`, { exact: true })).toBeVisible();
+  await expect(panel.getByText('SSH 请求过多,请稍后重试', { exact: true })).toBeVisible();
+});
 
 test("model catalog diagnostics are readable, expandable and do not replace a working conversation", async ({
   page,
@@ -28,6 +58,7 @@ test("model catalog diagnostics are readable, expandable and do not replace a wo
   await page.goto("/work/agents/agent-1");
   const panel = agentPanel(page);
   await expect(panel.getByText("会话仍然保留", { exact: true })).toBeVisible();
+  await panel.getByText("诊断记录 · 1 条", { exact: true }).click();
   await panel
     .locator("summary")
     .filter({ hasText: "模型列表连接超时" })

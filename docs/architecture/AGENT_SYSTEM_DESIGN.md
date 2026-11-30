@@ -1,6 +1,8 @@
 # Nexus Agent 系统设计
 
-更新：2026-11-27。状态：**系统规范；当前实现及产品能力边界见 [实现记录](AGENT_IMPLEMENTATION.md)**。
+更新：2026-11-28。状态：**系统规范；当前实现及产品能力边界见 [实现记录](AGENT_IMPLEMENTATION.md)**。
+
+图解入口：[Agent 通信与共享 App Server](APP_SERVER_ARCHITECTURE.md)。用户确定共享实例由 Workspace 自动选择，创建 Agent 时可在高级选项改选。App Server 是可承载多个独立 thread 的运行实例，与 Provider 配置档案、Agent、Workspace 分开；共享与旧会话迁移仍属于目标设计，不能据此推断线上已提供。
 
 本文整理多 Harness 接入、Workspace、Task、Agent、终端和可靠执行的统一方案。核心原则来自本轮讨论；字段、接口扩展、默认数值和迁移步骤是据此提出的实现方案，不代表当前线上已经提供。界面及交互以 [Agent UI 设计](../ui-design/AGENT_UI_DESIGN.md) 为准。
 
@@ -240,6 +242,18 @@ ProviderInstance 区分产品种类与账号配置；清理未显式配置的环
 
 ## 6. 可靠执行、事件和恢复
 
+```mermaid
+flowchart LR
+  Draft[用户草稿] --> Persist[服务端持久化消息与幂等 ID]
+  Persist --> Dispatch[串行投递到对应会话]
+  Dispatch --> Receipt{是否获得原生回执}
+  Receipt -->|明确接受| Running[执行与事件流]
+  Receipt -->|结果未知| Reconcile[核对原生状态，禁止盲目重发]
+  Running --> Result[成功 / 失败 / 取消]
+  Result --> Projection[保存消息、工具与交付记录]
+  Projection --> UI[网页恢复历史与最新状态]
+```
+
 ### 6.1 持久操作与消息语义
 
 同一数据库事务提交操作回执、领域事件、投影及 Outbox。Worker 在提交后执行外部操作，再以新事务记录结果。按 Agent 串行，按账号限制并发；Workspace 资源创建、WorkArea 分配和同一原生会话分别加有归属的锁／租约。
@@ -289,6 +303,17 @@ ProviderInstance 区分产品种类与账号配置；清理未显式配置的环
 恢复顺序：获取目标身份 → 核对操作与原生会话 → 补齐历史 → 校正 Run 与审批 → 展示可继续操作。远端仍运行时重新连接；已退出且支持恢复时恢复会话；否则标记中断，用户明确创建新的继续会话。恢复会话不自动重发投递未知的 Prompt。
 
 ## 7. 终端与人工接手
+
+```mermaid
+flowchart TD
+  Entry[用户从 Agent 打开入口] --> Choice{需要哪种操作}
+  Choice -->|浏览文件、运行 Shell 命令| Shell[同目录的人工终端：当前已实现]
+  Choice -->|同一 Agent 的原生 CLI| Native[连接所绑定 App Server：迁移目标]
+  Shell --> Tmux[WebSocket / SSH PTY / tmux]
+  Native --> Thread[相同 threadId、历史与审批]
+  Tmux --> Detach[关闭页面只 detach]
+  Thread --> Detach
+```
 
 默认首次点击“终端”时在 Agent 的 WorkArea 创建受管 tmux session；创建表单高级选项可选择同步创建。一个 Workspace 可以有多个终端。tmux 不可用时可按能力提供临时 PTY，并清楚标明关闭／断线后的存续限制；不以安装 tmux 作为所有结构化 Agent 的前置条件。
 

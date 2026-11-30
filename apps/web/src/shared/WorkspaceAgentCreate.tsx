@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Bot, LoaderCircle, RefreshCw } from 'lucide-react';
 import { Button, Dialog, DialogContent, SelectField, Segmented, SegmentedList, SegmentedTrigger, SegmentedContent } from '@nexus/ui';
-import { newUuid, DEFAULT_AGENT_PROMPT, AGENT_PRODUCT_PRESETS, validateWorkspaceConfig, renderAgentPrompt, workspaceChoices, workspaceUniqueName, type WorkspaceConfig, type WorkspaceEnvironment, type WorkspacePane } from '@nexus/core';
+import { newUuid, DEFAULT_AGENT_PROMPT, AGENT_PRODUCT_PRESETS, validateWorkspaceConfig, renderAgentPrompt, resolveWorkspace, workspaceChoices, workspaceUniqueName, type WorkspaceConfig, type WorkspaceEnvironment, type WorkspacePane } from '@nexus/core';
 import { api, apiUrl, currentStore, useNexus, useNexusData } from '@nexus/crdt';
 import { WorkspaceConfiguration } from './WorkspaceConfiguration';
 import { agentWorkspaceApi, type WorkspaceProfileView, type WorkspaceAgentView } from './agentWorkspaceApi';
@@ -48,7 +48,7 @@ export function WorkspaceAgentCreate({ taskId, workspaceId, config: inheritedCon
   const [worktreeName, setWorktreeName] = useState(() => unique('task'));
   const [panes, setPanes] = useState<WorkspacePane[]>([]), [paneId, setPaneId] = useState('');
   const [checkMessage, setCheckMessage] = useState(''), [checking, setChecking] = useState(false);
-  const renderPrompt = () => renderAgentPrompt(DEFAULT_AGENT_PROMPT, { taskTitle: task?.title ?? '', taskUrl: new URL(apiUrl(`/tasks?focusTask=${encodeURIComponent(taskId)}`), window.location.href).toString(), contextUrl: '{{task_context_url}}' });
+  const renderPrompt = () => renderAgentPrompt(DEFAULT_AGENT_PROMPT, { taskTitle: task?.title ?? '', taskId, taskHierarchy: resolveWorkspace(data, taskId).path.map(id => JSON.stringify(data.tasks.find(t => t.id === id)?.title ?? '')).join(' → '), taskUrl: new URL(apiUrl(`/tasks?focusTask=${encodeURIComponent(taskId)}`), window.location.href).toString(), contextUrl: '{{task_context_url}}' });
   const [prompt, setPrompt] = useState(renderPrompt);
   const [error, setError] = useState(''), [busy, setBusy] = useState(false), [stage, setStage] = useState('');
   const request = useRef<{ body: string; id: string }>();

@@ -66,7 +66,7 @@ export interface WorkspaceGitState {
 }
 export function gitStatusScript(environment: WorkspaceEnvironment): string {
   return [
-    'set -eu', `root=${q(environment.workRoot || environment.directory)}`, `repo=${q(environment.directory)}`,
+    'set -eu', `root=${q(environment.workRoot || environment.directory)}`, `repo=${q(environment.directory || (environment.workRoot ? environment.workRoot + '/repo' : ''))}`,
     ...(environment.layoutVersion === 2 ? [
       'if [ -d "$root" ]; then extras=$(find "$root" -mindepth 1 -maxdepth 1 ! -name repo ! -name worktrees ! -name nexus-agent ! -name .nexus-workspace ! -name .credentials ! -name .source.git ! -name .nexus-base-commit ! -name .nexus-sessions -print -quit); [ -z "$extras" ] || printf "NEXUS_UNTRACKED_DATA\\n"; fi',
       'for trees in "$root/worktrees" "$root/nexus-agent"; do if [ ! -e "$repo/.git" ] && [ -d "$trees" ] && [ -n "$(find "$trees" -mindepth 1 -print -quit)" ]; then printf "NEXUS_UNTRACKED_DATA\\n"; fi; done',
@@ -102,6 +102,7 @@ export function deleteWorkspaceDataScript(environment: WorkspaceEnvironment, for
   if (!environment.workRoot || !environment.layoutVersion) throw new Error('旧环境没有受管目录标记，请手动核对数据');
   return [
     'set -eu', `root=${q(environment.workRoot)}`, `id=${q(environment.id)}`,
+    '[ -e "$root" ] || [ -L "$root" ] || exit 0',
     '[ ! -L "$root" ] && [ -d "$root" ] || { echo "数据目录不存在或已被替换" >&2; exit 1; }',
     'test "$(cat "$root/.nexus-workspace")" = "$id" || { echo "目录归属不匹配" >&2; exit 1; }',
     'if [ -e "$root/repo/.git" ]; then',

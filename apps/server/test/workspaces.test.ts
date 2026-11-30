@@ -104,6 +104,7 @@ function fixture(runtime: WorkspaceConfig['runtime'] = 'ssh') {
     },
     async (_connection, command, options) => {
       calls.push({ command, input: options?.input });
+      if (command.includes('NEXUS_HOME=')) return success('NEXUS_HOME=/home/fixture\n');
       if(command.includes("NEXUS_MACHINE="))return success("NEXUS_UID=1000\nNEXUS_MACHINE=fixture-machine\n");
       if (options?.input?.includes('# nexus:bootstrap')) {
         if (state.failBootstrap)

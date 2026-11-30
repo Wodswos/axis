@@ -19,6 +19,7 @@ interface SelectFieldProps {
   id?: string;
   disabled?: boolean;
   className?: string;
+  contentClassName?: string;
   placeholder?: string;
   triggerLabel?: string;
   title?: string;
@@ -27,7 +28,7 @@ interface SelectFieldProps {
 
 /** The same keyboard-accessible option surface in task, project and filter settings. */
 export const SelectField = React.forwardRef<HTMLButtonElement, SelectFieldProps>(
-  ({ value, onValueChange, options, className, placeholder, triggerLabel, onCloseAutoFocus, ...props }, ref) => {
+  ({ value, onValueChange, options, className, contentClassName, placeholder, triggerLabel, onCloseAutoFocus, ...props }, ref) => {
     // Radix reserves the empty value for its placeholder; callers still use '' for “all”.
     const empty = React.useId();
     const selected = options.find((option) => option.value === value);
@@ -74,7 +75,7 @@ export const SelectField = React.forwardRef<HTMLButtonElement, SelectFieldProps>
             onKeyDown={(event) => {
               if (event.key === 'Escape') event.stopPropagation();
             }}
-            className="z-[80] max-h-[min(360px,var(--radix-select-content-available-height))] min-w-[max(180px,var(--radix-select-trigger-width))] max-w-[calc(100vw-24px)] overflow-hidden rounded-[var(--radius-lg)] border border-[var(--border-strong)] bg-[var(--surface-raised)] p-1 text-foreground shadow-md outline-none"
+            className={cn("z-[80] max-h-[min(360px,var(--radix-select-content-available-height))] min-w-[max(180px,var(--radix-select-trigger-width))] max-w-[calc(100vw-24px)] overflow-hidden rounded-[var(--radius-lg)] border border-[var(--border-strong)] bg-[var(--surface-raised)] p-1 text-foreground shadow-md outline-none", contentClassName)}
           >
             <SelectPrimitive.ScrollUpButton className="flex h-6 items-center justify-center text-muted">
               <ChevronUp size={14} />

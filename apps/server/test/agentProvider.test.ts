@@ -9,6 +9,16 @@ const host=fileURLToPath(new URL('../dist/agent-host.cjs',import.meta.url));
 const clean:(()=>void)[]=[];afterEach(()=>{clean.splice(0).reverse().forEach(fn=>fn());});
 function transport(args:string[]){const process_=spawn(process.execPath,args,{stdio:['pipe','pipe','pipe']});clean.push(()=>process_.kill('SIGKILL'));const closed=new Promise<{code:number|null}>(resolve=>process_.on('close',code=>resolve({code})));return{stdin:process_.stdin,stdout:process_.stdout,stderr:process_.stderr,closed,close:()=>{process_.kill('SIGTERM');}};}
 describe('Native provider and durable execution host',()=>{
+ it('preserves native failure reasons through the durable host and after reattachment', async () => {
+  const root=mkdtempSync(join(tmpdir(),'nexus-host-quota-'));clean.push(()=>rmSync(root,{recursive:true,force:true}));
+  writeFileSync(join(root,'config.json'),JSON.stringify({mode:'codex',directory:root,command:`${process.execPath} ${fixture}`,env:{}}));
+  const one=new HostSession(transport([host,root]),0,()=>{},async()=>({}));await one.open({directory:root});await one.subscribe();
+  expect(await one.turn('quota','quota-run',()=>{})).toMatchObject({stopReason:'failed',error:expect.stringContaining('usage limit')});
+  one.close();
+  const two=new HostSession(transport([host,root]),0,()=>{},async()=>({}));await two.open({directory:root});await two.subscribe();
+  expect(await two.turn('quota','quota-run',()=>{})).toMatchObject({stopReason:'failed',error:expect.stringContaining('usage limit')});
+  await two.stop();two.close();await new Promise(r=>setTimeout(r,150));
+ },10000);
  it('maps Codex text, native approvals, receipt and turn completion without TUI parsing',async()=>{const events:ProviderEvent[]=[];let allowed=false,accepted=false;const p=providerSession('codex',transport([fixture]),event=>events.push(event),async(method,params)=>{expect(method).toBe('session/request_permission');expect(params.options.map((o:any)=>o.optionId)).toEqual(['accept','decline']);allowed=true;return{outcome:{outcome:'selected',optionId:'decline'}};});expect(await p.open({directory:'/tmp'})).toBe('thread-fixture');expect(p.capabilities.resume).toBe(true);await p.turn('approval','run-1',()=>{accepted=true;});expect(allowed&&accepted).toBe(true);const messages=events.filter(e=>e.kind==='assistant');expect(new Set(messages.map(e=>e.data?.messageId)).size).toBe(1);expect(messages.at(-1)?.data?.delta).not.toBe(true);p.close();});
  it('detaches and reattaches to the same remote process, deduplicates an uncertain turn, and replays only missing events',async()=>{
   const root=mkdtempSync(join(tmpdir(),'nexus-host-'));clean.push(()=>rmSync(root,{recursive:true,force:true}));const receipt=join(root,'receipts');writeFileSync(join(root,'config.json'),JSON.stringify({mode:'codex',directory:root,command:`${process.execPath} ${fixture}`,env:{FIXTURE_RECEIPTS:receipt}}));writeFileSync(join(root,'token'),'private-token');

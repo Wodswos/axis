@@ -19,6 +19,7 @@ import { SaveViewButton } from './savedViews/SaveViewButton';
 import { MoreTaskFilters, TaskFilterControls, TaskSortControl } from './TaskFilterControls';
 import { isScheduledOnlyWorkspace } from './taskWindow';
 import { taskPath } from './taskNavigation';
+import { TaskAgentActivityProvider } from '@/shared/TaskAgentActivityProvider';
 const ListView = lazy(() => import('./list/ListView').then((module) => ({ default: module.ListView })));
 const MatrixView = lazy(() =>
   import('./matrix/MatrixView').then((module) => ({ default: module.MatrixView })),
@@ -194,7 +195,7 @@ export default function TasksPage() {
           <TaskWindowControls temporal={['gantt', 'timeline'].includes(view)} />
         </div>
       </div>
-      <div className="min-h-0 flex-1">
+      <TaskAgentActivityProvider><div className="min-h-0 flex-1">
         <Suspense
           fallback={
             <div role="status" className="p-6 text-sm text-muted">
@@ -208,7 +209,7 @@ export default function TasksPage() {
           {view === 'matrix' && <MatrixView key={`matrix:${projectId ?? 'all'}`} />}
           {view === 'mindmap' && <MindMapView key={`mindmap:${projectId ?? 'all'}`} focusToolbar={focusToolbar} />}
         </Suspense>
-      </div>
+      </div></TaskAgentActivityProvider>
     </div>
   );
 }

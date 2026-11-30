@@ -87,6 +87,7 @@ export function setupAgents(
       throw new WorkspaceError("请求体需要使用 JSON 对象");
     return value as Record<string, unknown>;
   };
+  app.post("/api/workspace-environments/:id/destroy", handle(async (c, u) => service.destroyEnvironment(u, c.req.param("id")!, await body(c))));
   app.get(
     "/api/agent-providers",
     handle((_, userId) => service.providers(userId)),
@@ -410,6 +411,7 @@ export function setupAgents(
     "/api/agent-context/:id",
     callback((_, userId, id) => service.context(userId, id)),
   );
+  app.get("/api/agent-context/:id/hierarchy", callback((_, userId, id) => service.hierarchy(userId, id)));
   app.get(
     "/api/agent-context/:id/messages",
     callback((_, userId, id) => service.unread(userId, id)),

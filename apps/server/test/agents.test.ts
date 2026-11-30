@@ -59,6 +59,51 @@ function setup(mode = 'normal', route = false) {
   return { path, db, sync, user, other, task, childTask, otherTask, calls, remote, input, service, get app() { return app; }, children, restart,descriptions,server, setEnvironment: (patch: Partial<WorkspaceEnvironment>) => { environment = { ...environment, ...patch }; } };
 }
 
+describe('Workspace cleanup orchestration and task hierarchy', () => {
+  it('adds root-to-task context to the prompt and exposes only the bound hierarchy', async () => {
+    const h = setup('normal', true), agent = h.service.create(h.user, h.childTask, h.input({ prompt: DEFAULT_AGENT_PROMPT }));
+    expect(agent.prompt).toContain('"父任务" → "子任务"');
+    expect(agent.prompt).toContain(h.childTask);
+    const token = h.db.createAgentToken(h.user, agent.id);
+    const response = await h.app.request(`/api/agent-context/${agent.id}/hierarchy`, { headers: { Authorization: `Bearer ${token}` } });
+    expect(response.status).toBe(200);
+    expect((await response.json() as any).data.path.map((t: any) => t.id)).toEqual([h.task, h.childTask]);
+    expect(h.service.context(h.user, agent.id).hierarchy.depth).toBe(1);
+    expect(() => h.service.hierarchy(h.other, agent.id)).toThrow();
+    expect((await h.app.request(`/api/agent-context/${agent.id}/hierarchy?taskId=${h.otherTask}`, { headers: { Authorization: `Bearer ${token}` } })).status).toBe(403);
+    expect((await h.app.request(`/api/agent-context/not-this-agent/hierarchy`, { headers: { Authorization: `Bearer ${token}` } })).status).not.toBe(200);
+  });
+  it('requires explicit Agent termination, preserves history and checks data before destructive cleanup', async () => {
+    const h = setup(), agent = h.service.create(h.user, h.task, h.input());
+    await wait(() => h.service.get(h.user, agent.id).state === 'idle');
+    const order: string[] = [];
+    h.remote.stop = vi.fn(async () => { order.push('destroy'); return { ...h.remote.environment(h.user, 'environment'), state: 'stopped' as const }; });
+    h.remote.deleteData = vi.fn(async () => { order.push('data'); return { ...h.remote.environment(h.user, 'environment'), state: 'stopped' as const, dataDeletedAt: Date.now() }; });
+    h.remote.gitState = vi.fn(async () => ({ repository: true, dirty: true, unpushed: false, trees: [] }));
+    await expect(h.service.destroyEnvironment(h.user, 'environment', { confirm: true })).rejects.toThrow('同时结束');
+    await expect(h.service.destroyEnvironment(h.user, 'environment', { confirm: true, stopAgents: true, deleteData: true })).rejects.toThrow('未提交');
+    expect(h.service.get(h.user, agent.id).state).toBe('idle');
+    expect(h.remote.deleteData).not.toHaveBeenCalled();
+    await h.service.destroyEnvironment(h.user, 'environment', { confirm: true, stopAgents: true });
+    expect(h.service.get(h.user, agent.id).state).toBe('stopped');
+    expect(order).toEqual(['destroy']);
+    expect(h.service.snapshot(h.user, agent.id).items.length).toBeGreaterThan(0);
+  });
+  it('requires data confirmation for temporary compute and aborts when an Agent cannot be stopped', async () => {
+    const h = setup();
+    h.setEnvironment({ config: { ...EMPTY_WORKSPACE, runtime: 'docker', image: 'node:24' }, storage: { kind: 'ephemeral', mountRoot: '/workspace', managed: true } });
+    await expect(h.service.destroyEnvironment(h.user, 'environment', { confirm: true })).rejects.toThrow('临时存储');
+    const agent = h.service.create(h.user, h.task, h.input());
+    await wait(() => h.service.get(h.user, agent.id).state === 'idle');
+    h.remote.gitState = vi.fn(async () => ({ repository: false, dirty: false, unpushed: false, trees: [] }));
+    h.remote.deleteData = vi.fn();
+    vi.spyOn(h.service, 'stop').mockRejectedValue(new Error('进程无法停止'));
+    await expect(h.service.destroyEnvironment(h.user, 'environment', { confirm: true, stopAgents: true, deleteData: true })).rejects.toThrow('进程无法停止');
+    expect(h.remote.deleteData).not.toHaveBeenCalled();
+    expect(() => h.service.send(h.user, agent.id, { requestId: 'after-failure', text: '继续' })).not.toThrow();
+  });
+});
+
 describe('Agent lifecycle and task integration', () => {
   it('returns multiple choices to the live Harness question protocol without treating them as tool approval', async () => {
     const h=setup('question'),agent=h.service.create(h.user,h.task,h.input());
@@ -288,7 +333,10 @@ describe('Agent lifecycle and task integration', () => {
   });
   it('recovers after restart without resending a message whose delivery is uncertain', async () => {
     const h=setup('slow'), agent=h.service.create(h.user,h.task,h.input());
+    expect(agent.connectionVerifiedAt).toBeUndefined();
     await wait(()=>h.service.get(h.user,agent.id).state==='running');
+    const firstHandshake=h.service.get(h.user,agent.id).connectionVerifiedAt!;
+    expect(firstHandshake).toBeGreaterThanOrEqual(agent.createdAt);
     const oldToken=h.calls[0]!.env.NEXUS_AGENT_TOKEN!;
     const recovered=h.restart();
     expect(recovered.get(h.user,agent.id).state).toBe('disconnected');
@@ -296,6 +344,7 @@ describe('Agent lifecycle and task integration', () => {
     expect(()=>recovered.authenticate(oldToken,agent.id)).toThrow();
     recovered.resume(h.user,agent.id);
     await wait(()=>recovered.get(h.user,agent.id).stage==='ready');
+    expect(recovered.get(h.user,agent.id).connectionVerifiedAt).toBeGreaterThan(firstHandshake);
     expect(h.calls).toHaveLength(2);
     expect(h.db.agentMessages<AgentMessage>(h.user,agent.id)[0]!.state).toBe('unknown');
   });

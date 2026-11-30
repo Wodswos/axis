@@ -8,7 +8,7 @@ export interface MindMetrics { width: number; height: number; padX: number; padY
 export interface MindPosition { x: number; y: number; depth: number; side: BranchSide; branch: number }
 let context: CanvasRenderingContext2D | null | undefined;
 
-export function mindMetrics(task: Task, depth: number, footer: boolean, inheritedFont?: MindFont | null, rawTitle = false): MindMetrics {
+export function mindMetrics(task: Task, depth: number, footer: boolean, inheritedFont?: MindFont | null, rawTitle = false, agentActivity = false): MindMetrics {
   const style = titleAppearance(task, depth, inheritedFont);
   const size = Number(style.fontSize);
   if (context === undefined && typeof document !== 'undefined') context = document.createElement('canvas').getContext('2d');
@@ -30,10 +30,10 @@ export function mindMetrics(task: Task, depth: number, footer: boolean, inherite
     }
   }
   return {
-    width: Math.max(depth === 0 ? 160 : 0, titleWidth + checkbox + padX * 2 + 2),
-    height: Math.ceil(lines * size * Number(style.lineHeight) + padY * 2 + 2 + (footer ? 20 : 0) + (footer && depth === 0 ? 8 : 0)),
+    width: Math.max(depth === 0 ? 160 : 0, Math.max(titleWidth + checkbox, agentActivity ? UI_GEOMETRY.agentBadgeMinWidth : 0) + padX * 2 + 2),
+    height: Math.ceil(lines * size * Number(style.lineHeight) + padY * 2 + 2 + (footer ? 20 : 0) + (footer && depth === 0 ? 8 : 0) + (agentActivity ? UI_GEOMETRY.agentBadgeHeight + UI_GEOMETRY.agentBadgeGap : 0)),
     padX, padY,
-    signature: JSON.stringify([text, depth, footer, style.fontSize, style.fontFamily, style.fontWeight, style.fontStyle]),
+    signature: JSON.stringify([text, depth, footer, agentActivity, style.fontSize, style.fontFamily, style.fontWeight, style.fontStyle]),
   };
 }
 

@@ -32,10 +32,38 @@
   --canvas-root-text: #ffffff;
   --canvas-root-muted: #f1f5f9;
   --canvas-progress-track: rgba(255, 255, 255, 0.25);
-  --terminal-bg: #0f172a;
-  --terminal-text: #e2e8f0;
-  --terminal-cursor: #f8fafc;
-  --terminal-selection: #475569;
+  --terminal-light-bg: #f8fafc;
+  --terminal-light-text: #0f172a;
+  --terminal-light-cursor: #0f172a;
+  --terminal-light-selection: #cbd5e1;
+  --terminal-light-black: #334155;
+  --terminal-light-red: #b91c1c;
+  --terminal-light-green: #166534;
+  --terminal-light-yellow: #854d0e;
+  --terminal-light-blue: #1d4ed8;
+  --terminal-light-magenta: #7e22ce;
+  --terminal-light-cyan: #0e7490;
+  --terminal-light-white: #64748b;
+  --terminal-light-bright-black: #64748b;
+  --terminal-light-bright-white: #0f172a;
+  --terminal-dark-bg: #0f172a;
+  --terminal-dark-text: #e2e8f0;
+  --terminal-dark-cursor: #f8fafc;
+  --terminal-dark-selection: #475569;
+  --terminal-dark-black: #334155;
+  --terminal-dark-red: #f87171;
+  --terminal-dark-green: #4ade80;
+  --terminal-dark-yellow: #fbbf24;
+  --terminal-dark-blue: #93c5fd;
+  --terminal-dark-magenta: #d8b4fe;
+  --terminal-dark-cyan: #67e8f9;
+  --terminal-dark-white: #e2e8f0;
+  --terminal-dark-bright-black: #94a3b8;
+  --terminal-dark-bright-white: #f8fafc;
+  --terminal-bg: var(--terminal-light-bg);
+  --terminal-text: var(--terminal-light-text);
+  --terminal-cursor: var(--terminal-light-cursor);
+  --terminal-selection: var(--terminal-light-selection);
   /* Content palette: only explicit user-authored node / habit colors use these. */
   --content-blue: #57799b;
   --content-sage: #628575;
@@ -87,6 +115,13 @@
   --control-height: 32px;
   --pill-height: 28px;
   --badge-height: 18px;
+  --agent-badge-height: 20px;
+  --agent-running-text: var(--accent-primary);
+  --agent-running-surface: color-mix(in srgb, var(--accent-primary) 8%, var(--bg-canvas));
+  --agent-attention-text: var(--status-warning-text);
+  --agent-attention-surface: color-mix(in srgb, var(--status-warning) 10%, var(--bg-canvas));
+  --agent-error-text: color-mix(in srgb, var(--status-danger) 90%, var(--text-primary));
+  --agent-error-surface: color-mix(in srgb, var(--status-danger) 8%, var(--bg-canvas));
   --icon-size: 16px;
   --icon-small: 14px;
   --icon-stroke: 1.5px;
@@ -106,6 +141,10 @@
 
 /* Dark mode preserves Slate surfaces and a single forest accent. */
 .dark {
+  --terminal-bg: var(--terminal-dark-bg);
+  --terminal-text: var(--terminal-dark-text);
+  --terminal-cursor: var(--terminal-dark-cursor);
+  --terminal-selection: var(--terminal-dark-selection);
   --bg-canvas: #0f172a;
   --bg-subtle: #0f172a;
   --bg-muted: #1e293b;

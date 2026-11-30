@@ -23,6 +23,7 @@ import { api, currentStore, useNexus, useNexusData } from '@nexus/crdt';
 import { useAuth } from '@/app/auth';
 import { AgentConversation } from './AgentConversation';
 import {WorkspaceBindings} from './WorkspaceBindings';
+import { WorkspaceDestroyDialog } from './WorkspaceDestroyDialog';
 import { WorkspaceConfiguration } from './WorkspaceConfiguration';
 import { WorkspaceAgentCreate } from './WorkspaceAgentCreate';
 import { agentWorkspaceApi, type WorkspaceAgentView, type WorkspaceProfileView } from './agentWorkspaceApi';
@@ -346,18 +347,13 @@ export function NodeWorkspace({
       setPrompt((previous) => (previous === draft ? '' : previous));
       setMessage('指令已进入投递队列');
     });
-  const stop = (value: WorkspaceEnvironment) =>
-    act(async () => {
-      const destroyed = await agentWorkspaceApi.destroyEnvironment(value.id);
-      const response = { data: destroyed };
-      if (!active()) return;
-      setEnvironments((previous) =>
-        previous.map((item) => (item.id === value.id ? response.data : item)),
-      );
-      if (selectedRef.current === value.id) choose('');
-      setEnding(null);
-      if (!value.managed) setMessage('已解除当前节点的 Workspace 关联');
-    });
+  const destroyed = (value: WorkspaceEnvironment) => {
+    if (!active()) return;
+    setEnvironments(previous => previous.map(item => item.id === value.id ? value : item));
+    if (selectedRef.current === value.id) choose('');
+    setEnding(null);
+    setMessage(value.managed ? 'Workspace 已销毁' : '已解除 Workspace 关联');
+  };
 
   return (
     <section
@@ -539,9 +535,7 @@ export function NodeWorkspace({
                 type="button"
                 disabled={busy || dataUnavailable || environment.state === 'preparing'}
                 onClick={() =>
-                  environment.managed
-                    ? setEnding(environment)
-                    : void stop(environment)
+                  setEnding(environment)
                 }
                 className="text-muted hover:text-[var(--danger)]"
               >
@@ -762,44 +756,7 @@ export function NodeWorkspace({
           setMessage(agent ? 'Workspace 与 Agent 已进入准备队列' : 'Workspace 正在准备');
         }} />}
       {terminalOpen && environment && pane && <Suspense fallback={<p role="status" className="text-xs text-muted">正在打开终端…</p>}><WorkspaceTerminal environmentId={environment.id} pane={pane} onClose={() => setTerminalOpen(false)} /></Suspense>}
-      <Dialog
-        open={!!ending}
-        onOpenChange={(open) => {
-          if (!open && !busy) setEnding(null);
-        }}
-      >
-        <DialogContent
-          title="销毁 Workspace"
-          className="z-[70]"
-          overlayClassName="z-[60]"
-          aria-describedby="workspace-stop-description"
-          data-task-detail-portal
-        >
-          <p id="workspace-stop-description" className="text-sm leading-6">
-            销毁实例后，使用该 Workspace 的 Agent 将失去运行目标。{ending?.config.storage === 'ephemeral' ? '此 Workspace 使用临时存储，实例内数据将一并移除。' : '持久化目录与存储会保留，可在 Workspace 管理中另行删除。'}
-          </p>
-          <div className="mt-5 flex justify-end gap-2">
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={busy}
-              onClick={() => setEnding(null)}
-            >
-              取消
-            </Button>
-            <Button
-              type="button"
-              variant="danger"
-              disabled={busy || !ending}
-              onClick={() => {
-                if (ending) void stop(ending);
-              }}
-            >
-              确认销毁
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      {ending && <WorkspaceDestroyDialog environment={ending} onClose={() => setEnding(null)} onDone={destroyed} />}
     </section>
   );
 }

@@ -74,6 +74,8 @@ export function setupWorkspaces(
     return value as Record<string, unknown>;
   };
   app.get('/api/workspace-environments/:id/cleanup-plan',handle((c,u)=>service.cleanupPlan(u,c.req.param('id')!)));
+  app.get('/api/servers/:id/paths', handle((c,u)=>service.hostHints(u,c.req.param('id')!,c.req.query('path'))));
+  app.get('/api/servers/:id/repository', handle((c,u)=>service.hostHints(u,c.req.param('id')!,c.req.query('path'),true)));
   app.get('/api/workspace-environments', handle((_context, userId) => service.list(userId)));
   app.post('/api/workspaces/:id/preview', handle(async (context, userId) => service.preview(userId, context.req.param('id')!, await body(context))));
   app.post('/api/workspaces/:id/capabilities', handle(async (context, userId) => {

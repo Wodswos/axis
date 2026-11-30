@@ -1,5 +1,15 @@
 # Nexus 架构
 
+先看 [Agent 通信与共享 App Server 架构图](APP_SERVER_ARCHITECTURE.md)：当前部署、消息时序、故障分层、共享实例关系、自动选择、CLI 双入口与迁移状态机。文档明确区分已实现和迁移目标。
+
+```mermaid
+flowchart LR
+  UI[任务 / Agent 对话 / 终端] --> Nexus[Nexus：账号、业务与执行记录]
+  Nexus --> Runtime[执行环境：SSH / Docker / Kubernetes]
+  Runtime --> Harness[Harness：Codex App Server / Claude SDK / ACP]
+  Harness --> Models[模型服务]
+```
+
 - [Agent 系统设计](AGENT_SYSTEM_DESIGN.md)：领域模型、执行协议、Workspace、隔离、恢复和生命周期。
 - [Agent 实现与验证记录](AGENT_IMPLEMENTATION.md)：设计到源码的对应关系、能力边界、测试及发布。
 - [Agent UI 设计](../ui-design/AGENT_UI_DESIGN.md)：界面布局与交互规范，保留在 `ui-design`。

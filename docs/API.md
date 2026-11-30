@@ -142,11 +142,14 @@ Workspace Agent 的专用执行凭据使用 `agentBearer`（`nxa_` 前缀）。�
 | 用途 | 接口 |
 | --- | --- |
 | 最新任务、正文版本、本轮目标、祖先／子任务／资源与接口地址 | `GET /api/agent-context/{id}?taskId=实际任务ID` |
+| 自身任务层级（根节点至当前 Task） | `GET /api/agent-context/{id}/hierarchy` |
 | 未确认工作消息 | `GET /api/agent-context/{id}/messages` |
 | 确认消息 | `POST /api/agent-context/{id}/messages/ack`，`{messageIds:[...]}` |
 | 回报进展 | `POST /api/agent-context/{id}/events`，`{requestId,kind,text}` |
 | 工作报告 | `POST /api/agent-context/{id}/reports`，`{requestId,roundId,summary,verification,remaining,artifacts,suggestions?,writeBack?}` |
 | 修改绑定任务正文 | `PATCH /api/agent-context/{id}/description`，`{expectedRevisionId,notes}` |
+
+上下文新增 `hierarchy` 和 `hierarchyUrl`：`path` 按根节点到当前 Task 排序，包含节点 ID、标题、父 ID、状态和页面 URL；`depth` 为当前层数，`children` 最多返回 100 个直接子节点。沿用绑定 Agent 凭据与可选 `taskId` 核验，不提供其他账号的层级。默认 Prompt 包含 Task ID 和层级标题；已有会话通过重新读取上下文获得最新层级，不覆盖历史指令。
 
 上下文给出 messagesUrl、acknowledgeUrl、eventsUrl、reportUrl、descriptionUrl 和 taskUrl，以及 revision、currentRound、历史报告和实际仓库分支。报告持久化并进入本轮待验收，默认不追加正文。显式 writeBack:true 才追加；正文更新使用带 expectedRevisionId 的 description 接口，不自动完成整个任务。逐 Agent 确认消息、回报幂等和账号归属检查均由服务端执行。公开指南已有这一调用流程，可直接提供 [指南 URL](/api/guide.md)。
 
@@ -281,3 +284,17 @@ Agent 上下文包含 `interactionGuide` 和最近 10 组 REST `questions`。Age
 登录会话接口 `GET /api/servers` 返回当前账号的 SSH 连接；`PUT /api/servers/{id}` 接收 `{name,host,password?,agentProxy?}`。`agentProxy` 为 `{url,noProxy}`，例如 `{"url":"http://127.0.0.1:7890","noProxy":"localhost,127.0.0.1,::1"}`；省略保留，`null` 移除。代理不允许内嵌认证信息。该接口属于账号设置，不开放给 Task 范围的 Agent 凭据。
 
 配置仅作用于该连接下新启动的 SSH／独立用户 Agent，`127.0.0.1` 指执行主机；原生会话和新 tmux Agent 均适用。已有进程需取消、结束并恢复原会话后读取新值。容器／Pod 通过其环境变量／Secret 配置代理。详见 [RUNBOOK](RUNBOOK.md#agent-执行网络与代理)。
+
+## 远端路径提示与完整销毁（2026-11-28）
+
+以下接口使用浏览器 Cookie，会话隔离、Origin 和账号校验与其他 Workspace 接口相同。
+
+| 用途 | 接口 |
+| --- | --- |
+| SSH 目录建议 | `GET /api/servers/{id}/paths?path=...` |
+| 检查本地 Git 仓库与分支 | `GET /api/servers/{id}/repository?path=...` |
+| 结束关联 Agent 并销毁实例 | `POST /api/workspace-environments/{id}/destroy` |
+
+路径参数允许绝对路径或 `~/`，留空读取执行侧 SSH 用户 HOME。目录返回 `{directory,entries:[{path,name,repository}],truncated}`，最多 100 项；仓库返回 `{valid,branch,refs}`。仅列目录和 Git 引用，不读取文件内容、不运行 Git hooks；不能使用任意主机地址，必须为当前账号的 SSH 档案，并验证远端执行身份。容器／Pod 路径不使用主机目录建议。
+
+销毁请求 `{confirm:true,stopAgents:false,deleteData:false}`。存在未结束的 Agent 时需要 `stopAgents:true`，先确认远端 Agent 已停止，再关闭终端连接和销毁实例；失败则保留现场，可重试。`deleteData:true` 同时删除受管数据，在停止前和删除前检查 Git，拒绝未提交、未推送或无法检查的数据。临时 Docker/Pod 必须明确选择删除数据；外部实例只解除关联，外部资源不删除。历史对话和报告保留，已完成的清理重复调用幂等。旧 DELETE 实例与 DELETE data 接口继续兼容，但不会自动结束 Agent。

@@ -1,5 +1,6 @@
 import { pasteTaskTitle } from '@/shared/taskTitlePaste';
 import { TaskTitle, TaskTitleButton } from '@/shared/TaskTitle';
+import { TaskAgentBadge } from '@/shared/TaskAgentBadge';
 import { readTaskSort, workspaceTaskDefaults } from '../taskFilters';
 import { focusedTaskPath } from '../taskNavigation';
 import { useTaskDomFocus } from '../useTaskDomFocus';
@@ -902,6 +903,7 @@ function TaskRow({
         </TaskTitleButton>
       )}
 
+      <TaskAgentBadge taskId={task.id} compact="mobile" />
       {tags.slice(0, 3).map((tag) => (
         <TagChip key={tag.id} tag={tag} />
       ))}

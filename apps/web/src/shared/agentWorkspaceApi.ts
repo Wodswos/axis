@@ -1,6 +1,8 @@
 import { apiRequest } from '@nexus/crdt';
 import type { WorkspaceConfig, WorkspaceEnvironment, WorkspaceAgent, AgentEvent, CreateWorkspaceAgent, AgentRound, AgentRoundInput, AgentProductPreset } from '@nexus/core';
 
+export interface HostRepository { valid: boolean; branch: string | null; refs: string[] }
+
 export interface WorkspaceProfileView {
   id: string;
   name: string;
@@ -50,10 +52,12 @@ const key = encodeURIComponent;
 async function get<T>(path: string): Promise<T> {
   return (await apiRequest<{ data: T }>(path)).data;
 }
-async function write<T>(path: string, method: string, value?: unknown): Promise<T> {
-  return (await apiRequest<{ data: T }>(path, { method, body: value === undefined ? undefined : JSON.stringify(value) }, 20000)).data;
+async function write<T>(path: string, method: string, value?: unknown, timeoutMs = 20000): Promise<T> {
+  return (await apiRequest<{ data: T }>(path, { method, body: value === undefined ? undefined : JSON.stringify(value) }, timeoutMs)).data;
 }
 export const agentWorkspaceApi = {
+  hostPaths: (id: string, path: string) => get<{ directory: string; entries: { path: string; name: string; repository: boolean }[]; truncated: boolean }>(`/api/servers/${key(id)}/paths?path=${key(path)}`),
+  hostRepository: (id: string, path: string) => get<HostRepository>(`/api/servers/${key(id)}/repository?path=${key(path)}`),
   workAreaPlan: (id:string) => get<WorkAreaCleanupPlan>(`/api/agents/${key(id)}/workarea/cleanup-plan`),
   cleanWorkArea: (id:string,confirmDirectory:string) => write<WorkspaceAgentView>(`/api/agents/${key(id)}/workarea`,'DELETE',{confirmDirectory}),
   cleanupPlan: (id:string) => get<{terminals?:{id:string;session:string}[];taskIds:string[];agents:{id:string;name:string;state:string;directory:string}[];git?:{dirty:boolean;unpushed:boolean};inspectionError?:string}>(`/api/workspace-environments/${key(id)}/cleanup-plan`),
@@ -79,7 +83,7 @@ export const agentWorkspaceApi = {
   reviewRound: (id: string, roundId: string, value: { requestId: string; action: 'accept' | 'revise' | 'complete_task'; text?: string }) => write<{ agent: WorkspaceAgentView; round: AgentRound; taskCompleted: boolean }>(`/api/agents/${key(id)}/rounds/${key(roundId)}/review`, 'POST', value),
   environments: () => get<WorkspaceEnvironment[]>('/api/workspace-environments'),
   environmentAction: (id: string, action: 'stop' | 'resume' | 'archive', value?: unknown) => write<WorkspaceEnvironment>(`/api/workspace-environments/${key(id)}/${action}`, 'POST', value ?? {}),
-  destroyEnvironment: (id: string) => write<WorkspaceEnvironment>(`/api/workspace-environments/${key(id)}`, 'DELETE'),
+  destroyEnvironment: (id: string, options: { stopAgents: boolean; deleteData: boolean }) => write<WorkspaceEnvironment>(`/api/workspace-environments/${key(id)}/destroy`, 'POST', { confirm: true, ...options }, 180000),
   deleteEnvironmentData: (id: string) => write<WorkspaceEnvironment>(`/api/workspace-environments/${key(id)}/data`, 'DELETE', { confirm: true }),
   preview: (taskId: string, value: { requestId?: string; environmentId?: string; config?: WorkspaceConfig; worktreeName: string }) => write<{ environmentId: string; workRoot: string; directory: string; branch: string }>(`/api/workspaces/${key(taskId)}/preview`, 'POST', value),
   launch: (taskId: string, value: { requestId: string; name?: string; workspaceId?: string; config: WorkspaceConfig; agent?: Omit<CreateAgentInput, 'requestId' | 'environmentId'> }) => write<{ environment: WorkspaceEnvironment; agent?: WorkspaceAgentView }>(`/api/tasks/${key(taskId)}/workspace-launch`, 'POST', value),

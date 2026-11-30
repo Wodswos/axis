@@ -23,7 +23,8 @@ import type { DB } from "../db";
 import type { setupSync } from "../sync";
 import { shellQuote as q } from "../connections";
 import { WorkspaceError, type WorkspaceService } from "../workspaces/service";
-import { deliveryCommand } from "../workspaces/runtime";
+import { terminalScript, endTerminalScript } from "./terminal";
+import { deliveryCommand, parsePanes } from "../workspaces/runtime";
 import { agentLaunchScript } from "../workspaces/transport";
 import { transientRemoteError } from "../workspaces/remoteErrors";
 import { agentLoginCommand, agentRuntimeSetup } from "../workspaces/agentShell";
@@ -510,13 +511,15 @@ export class AgentService {
       .map((agent) => this.public(userId, agent));
   }
   prompt(userId: string, taskId: string, incomingOrigin: string) {
-    const { task } = this.task(userId, taskId);
+    const { task, ancestors } = this.task(userId, taskId);
     const base = origin(this.options.publicOrigin || incomingOrigin);
     const template = DEFAULT_AGENT_PROMPT;
     const taskUrl = `${base}/tasks?focusTask=${encodeURIComponent(taskId)}`;
     return {
       prompt: renderAgentPrompt(template, {
         taskTitle: task.title,
+      taskId: task.id,
+      taskHierarchy: [...ancestors, task].map(t => JSON.stringify(t.title)).join(" → "),
         taskUrl,
         contextUrl: "{{task_context_url}}",
       }),
@@ -1121,7 +1124,7 @@ export class AgentService {
       "",
   ): WorkspaceAgent {
     validateAgentInput(input);
-    const { task, resolved } = this.task(userId, taskId);
+    const { task, resolved, ancestors } = this.task(userId, taskId);
     const requestId = validateId(input.requestId);
     const fingerprint = digest({ taskId, input });
     const previous = this.db.agentRequest<{ id: string }>(
@@ -1225,6 +1228,8 @@ export class AgentService {
       time = Date.now();
     const prompt = renderAgentPrompt(template, {
       taskTitle: task.title,
+      taskId: task.id,
+      taskHierarchy: [...ancestors, task].map(t => JSON.stringify(t.title)).join(" → "),
       taskUrl: `${callbackOrigin}/tasks?focusTask=${encodeURIComponent(taskId)}`,
       contextUrl: `${callbackOrigin}/api/agent-context/${id}?taskId=${encodeURIComponent(taskId)}`,
     });
@@ -1413,6 +1418,7 @@ export class AgentService {
     },
   ): AgentMessage {
     const agent = this.record(userId, id);
+    if (this.cleaningEnvironments.has(key(userId, agent.environmentId))) throw new WorkspaceError("Workspace 正在销毁，请稍后重试", 409);
     this.task(userId, agent.taskId, true);
     const requestId = validateId(input.requestId),
       text = string(input.text, "消息", 24000);
@@ -1543,6 +1549,38 @@ export class AgentService {
     }
     this.setState(userId, agent, "interrupted");
     return this.public(userId, agent);
+  }
+  async destroyEnvironment(userId: string, id: string, input: Record<string, unknown>) {
+    if (input.confirm !== true) throw new WorkspaceError("销毁 Workspace 需要明确确认");
+    const environment = this.workspaces.environment(userId, id), lock = key(userId, id);
+    if (this.cleaningEnvironments.has(lock) || this.terminalOperations.has(lock))
+      throw new WorkspaceError("Workspace 正在执行清理或终端操作", 409);
+    if (["queued", "preparing"].includes(environment.state))
+      throw new WorkspaceError("请等待 Workspace 准备完成后再销毁", 409);
+    const agents = this.db.agentRecords<AgentRecord>(userId).filter(a => a.environmentId === id);
+    if (agents.some(a => ["preparing", "starting"].includes(a.state)))
+      throw new WorkspaceError("Agent 正在启动，请稍后再销毁", 409);
+    if (agents.some(a => a.state !== "stopped") && input.stopAgents !== true)
+      throw new WorkspaceError("请确认同时结束此 Workspace 中的 Agent", 409);
+    const deleteData = input.deleteData === true;
+    if (deleteData && !environment.managed) throw new WorkspaceError("外部 Workspace 只能解除关联", 409);
+    if (environment.managed && ["docker", "kubernetes"].includes(environment.config.runtime) && (!environment.storage || environment.storage.kind === "ephemeral") && !deleteData)
+      throw new WorkspaceError("临时存储会随实例销毁，请勾选确认删除数据", 409);
+    const release = this.workspaces.beginCleanup?.(userId, id);
+    this.cleaningEnvironments.add(lock);
+    try {
+      // Refuse known data loss before stopping Agents. deleteData checks again after they stop.
+      if (deleteData && !environment.dataClearedAt && !environment.dataDeletedAt) {
+        const git = await this.workspaces.gitState(userId, id);
+        if (git.dirty || git.unpushed) throw new WorkspaceError("存在未提交或未推送的更改，请先保存并推送；也可以仅销毁实例、保留数据", 409);
+      }
+      for (const agent of agents) if (agent.state !== "stopped") {
+        const ended = await this.stop(userId, agent.id);
+        if (ended.state !== "stopped") throw new WorkspaceError(ended.error || "无法确认 Agent 已停止，未销毁 Workspace", 409);
+      }
+      await this.workspaces.disconnectClients?.(userId, id);
+      return deleteData ? await this.workspaces.deleteData(userId, id, true, false, true) : await this.workspaces.stop(userId, id, true);
+    } finally { this.cleaningEnvironments.delete(lock); release?.(); }
   }
   async stop(userId: string, id: string): Promise<WorkspaceAgent> {
     const agent = this.record(userId, id),
@@ -2158,52 +2196,11 @@ export class AgentService {
       if (current) return current;
     }
     const name = `nxt-${agent.id}${requestId ? "-" + digest(requestId).slice(0, 12) : ""}`,
-      script = [
-        "set -eu",
-        'command -v tmux >/dev/null || { echo "打开持久终端需要在 Workspace 中安装 tmux" >&2; exit 1; }',
-        `name=${q(name)}`,
-        'if tmux has-session -t "=$name" 2>/dev/null; then',
-        `test "$(tmux show-option -qv -t "=$name" @nexus_agent)" = ${q(agent.id)} || exit 1`,
-        "else",
-        `tmux new-session -d -s "$name" -c ${q(agent.directory)}`,
-        `tmux set-option -t "=$name" @nexus_agent ${q(agent.id)}`,
-        "fi",
-        'tmux list-panes -t "=$name" -F "#{pane_id}"',
-      ].join("\n");
+      script = terminalScript(agent.id, name, agent.directory);
     const result = await this.workspaces.executeInEnvironment(
-      userId,
-      agent.environmentId,
-      "sh -s",
-      script,
+      userId, agent.environmentId, "sh -s", script,
     );
-    const paneId = result
-      .trim()
-      .split("\n")
-      .find((value) => /^%\d+$/.test(value));
-    // Workspace listing can be restricted to its original session; query the new target explicitly.
-    const rows = await this.workspaces.panes(userId, agent.environmentId);
-    let pane = rows.find((row) => row.id === paneId);
-    if (!pane) {
-      const raw = await this.workspaces.executeInEnvironment(
-        userId,
-        agent.environmentId,
-        `tmux display-message -p -t ${q("=" + name)} '#{pane_id}\t#{session_id}\t#{session_name}\t#{window_id}\t#{window_name}\t#{pane_pid}\t#{pid}\t#{pane_current_command}\t#{pane_current_path}\t#{pane_dead}'`,
-      );
-      const values = raw.trim().split("\t");
-      if (values.length >= 10 && /^%\d+$/.test(values[0]!))
-        pane = {
-          id: values[0]!,
-          sessionId: values[1]!,
-          session: values[2]!,
-          windowId: values[3]!,
-          window: values[4]!,
-          pid: Number(values[5]),
-          serverPid: Number(values[6]),
-          command: values[7]!,
-          directory: values[8]!,
-          dead: values[9] === "1",
-        };
-    }
+    const pane = parsePanes(result).find(row => row.session === name && !row.dead);
     if (!pane) throw new WorkspaceError("终端准备失败", 502);
     const current = this.record(userId, id);
     const terminals =
@@ -2226,12 +2223,7 @@ export class AgentService {
     await this.workspaces.executeInEnvironment(
       userId,
       agent.environmentId,
-      [
-        "set -eu",
-        `test "$(tmux display-message -p -t ${q(pane.id)} '#{pane_pid} #{pid}')" = ${q(`${pane.pid} ${pane.serverPid}`)}`,
-        `test "$(tmux show-option -qv -t ${q("=" + pane.session)} @nexus_agent)" = ${q(agent.id)}`,
-        `tmux kill-session -t ${q("=" + pane.session)}`,
-      ].join("\n"),
+      endTerminalScript(agent.id, pane),
     );
     const current = this.record(userId, id);
     current.terminalPanes = (current.terminalPanes ?? []).filter(
@@ -2431,6 +2423,17 @@ export class AgentService {
     this.db.renewAgentToken(token);
     return { userId: identity.userId, agent: publicAgent(agent) };
   }
+  hierarchy(userId: string, id: string) {
+    const agent = this.record(userId, id);
+    const { task, ancestors, children } = this.task(userId, agent.taskId, true);
+    const node = (t: { id: string; title: string; parentId: string | null; status: string }) => ({
+      id: t.id, title: t.title, parentId: t.parentId, status: t.status,
+      url: `${agent.callbackOrigin}/tasks?focusTask=${encodeURIComponent(t.id)}`,
+    });
+    const path = [...ancestors, task].map(node);
+    return { taskId: task.id, parentId: task.parentId, depth: path.length - 1,
+      path, children: children.map(node), childrenLimit: 100 };
+  }
   context(userId: string, id: string) {
     const agent = this.record(userId, id),
       { task, ancestors, children, resources } = this.task(
@@ -2458,6 +2461,8 @@ export class AgentService {
       ancestors,
       children,
       resources,
+      hierarchy: this.hierarchy(userId, id),
+      hierarchyUrl: `${base}/hierarchy`,
       contextLimit: { children: 100, resources: 100, history: 10 },
       currentRound,
       roundHistory: history,
@@ -3125,6 +3130,7 @@ export class AgentService {
         agent.canResume = agent.capabilities.resume;
         agent.resumeExisting = false;
         agent.connectionState = "connected";
+        agent.connectionVerifiedAt = Date.now();
         if (live.closing || this.closed) return;
         this.db.agentRuntime.put(userId, "session", {
           id: `${agent.id}:${agent.sessionGeneration}`,
@@ -3562,7 +3568,7 @@ export class AgentService {
     )
       return;
     let agent = this.record(userId, id);
-    if (!["idle", "running"].includes(agent.state)) return;
+    if (this.cleaningEnvironments.has(key(userId, agent.environmentId)) || !["idle", "running"].includes(agent.state)) return;
     const round = agent.currentRoundId
       ? this.db.agentRound<AgentRound>(userId, agent.currentRoundId)
       : null;
@@ -3676,9 +3682,11 @@ export class AgentService {
             : result.stopReason === "failed"
               ? "failed"
               : "completed",
+          { error: result.error ? redact(result.error).slice(0, 8000) : undefined },
         );
-        this.event(userId, id, "status", "本次执行已结束", {
+        this.event(userId, id, "status", result.stopReason === "failed" ? "本次执行失败" : result.stopReason === "cancelled" ? "本次执行已取消" : "本次执行已完成", {
           stopReason: result.stopReason,
+          error: result.error ? redact(result.error).slice(0, 8000) : undefined,
           messageId: message.id,
         });
       } else {

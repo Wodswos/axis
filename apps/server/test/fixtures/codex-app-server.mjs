@@ -13,7 +13,8 @@ createInterface({input:process.stdin}).on('line',line=>{const m=JSON.parse(line)
   note('item/started',{threadId:thread,turnId:id,item:{id:itemId,type:'agentMessage',text:''}});
   note('item/agentMessage/delta',{threadId:thread,turnId:id,itemId,delta:'正在处理中文 '});
   const finish=()=>{note('item/completed',{threadId:thread,turnId:id,item:{id:itemId,type:'agentMessage',text:'正在处理中文 '+text}});note('turn/completed',{threadId:thread,turn:{id,status:'completed'}});};
-  if(text==='approval'){approval=finish;emit({id:'permission-1',method:'item/commandExecution/requestApproval',params:{threadId:thread,turnId:id,itemId:'command-1',command:'pnpm test',reason:'运行测试',availableDecisions:['accept','decline']}});}
+  if(text==='quota'){note('turn/completed',{threadId:thread,turn:{id,status:'failed',error:{message:"You've hit your usage limit. Try again later."}}});}
+  else if(text==='approval'){approval=finish;emit({id:'permission-1',method:'item/commandExecution/requestApproval',params:{threadId:thread,turnId:id,itemId:'command-1',command:'pnpm test',reason:'运行测试',availableDecisions:['accept','decline']}});}
   else setTimeout(finish,text==='slow'?500:30);
  }else if(m.method==='turn/interrupt'){reply({});note('turn/completed',{threadId:thread,turn:{id:active,status:'interrupted'}});}
  else if(m.id==='permission-1'){approval?.();}

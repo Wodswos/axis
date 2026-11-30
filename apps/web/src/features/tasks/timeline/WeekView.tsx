@@ -1,4 +1,5 @@
 import { TaskTitle, TaskTitleButton } from '@/shared/TaskTitle';
+import { TaskAgentBadge } from '@/shared/TaskAgentBadge';
 import React, { useMemo, useEffect, useRef } from 'react';
 import { Clock } from 'lucide-react';
 import { cn } from '@nexus/ui';
@@ -146,7 +147,7 @@ export function WeekView({
                       }}
                       title={`${e.title} ${fmtHM(e.start)}`}
                     >
-                      <div className="truncate">{e.title}</div>
+                      <div className="flex items-center gap-1"><span className="min-w-0 flex-1 truncate">{e.title}</span>{e.taskId && <TaskAgentBadge taskId={e.taskId} compact passive />}</div>
                     </div>
                   );
                 })}
@@ -172,7 +173,8 @@ export function WeekView({
                       title={`${t.dueAt != null ? '截止' : '开始'}:${fmtHM((t.dueAt ?? t.startAt)!)} · ${t.title || 'Untitled'}`}
                     >
                       <Clock className="h-2.5 w-2.5 shrink-0" style={{ color }} />
-                      <span className="truncate text-[9px] font-medium"><TaskTitle title={t.title} /></span>
+                      <span className="min-w-0 flex-1 truncate text-[9px] font-medium"><TaskTitle title={t.title} /></span>
+                      <TaskAgentBadge taskId={t.id} compact passive />
                     </TaskTitleButton>
                   );
                 })}
