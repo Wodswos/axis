@@ -57,6 +57,9 @@ export class DB {
   constructor(dataDir: string) {
     mkdirSync(dataDir, { recursive: true });
     this.db = new DatabaseSync(join(dataDir, 'cortex.db'));
+    // A second connection (such as the isolated E2E account seeder) can briefly
+    // hold the WAL writer lock. Wait for it instead of failing the next write.
+    this.db.exec('PRAGMA busy_timeout = 5000;');
     this.db.exec('PRAGMA journal_mode = WAL;');
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS users (

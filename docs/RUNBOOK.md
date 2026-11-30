@@ -8,6 +8,36 @@
 
 发布前应核对 `git fetch` 后的目标提交、未提交修改及当前线上镜像，保留源码差异和回滚标签。镜像的 revision 标签用于记录源码基点；存在未提交内容时，同时记录 dirty 状态与构建产物摘要，不能把基点 SHA 当作完整发布源码。构建／临时实例验证在停服务前完成，完整数据备份与替换流程见下文。
 
+## GitHub CI/CD
+
+PR 打开或更新时，`checks` workflow 在 GitHub 托管的 Ubuntu Runner 上运行 UI lint、类型检查、构建、单元测试和 Chromium／WebKit E2E。`main` 的 PR **合并**后自动触发 `cd`，对 `merge_commit_sha` 再执行同一套检查，通过后才发布到现有服务器。直接 push、关闭但未合并的 PR 不触发自动发布。Actions → cd → Run workflow 可在 `main` 上手动重试；其他分支不能手动发布。
+
+CD 使用 `pull_request_target: closed` 以支持来自 fork 的已合并 PR。入口必须保留 `merged == true` 条件，只构建已合入 `main` 的 SHA，不能改成 checkout PR head 或在打开 PR 时执行。CI 不接收生产 secrets；只有通过检查后的 `production` 部署 job 才读取 SSH 凭据。GitHub 并发组不取消正在发布的任务，服务器另用 `flock` 串行化；已被新 `main` 取代的排队提交会跳过，避免旧版本覆盖新版本。
+
+服务器无需 GitHub Runner，也无需向 GitHub 提供现有登录私钥。部署使用单独的 Ed25519 密钥，其 `authorized_keys` 条目带 `restrict` 和固定 `command`，仅接受 `deploy <40 位 SHA>`。服务器用独立 bare 仓库获取公开 `main`，从精确提交的 `git archive` 构建，不切换或覆盖开发工作区的文件。
+
+首次配置（现有部署已配置）：
+
+1. 将 `scripts/deploy-ssh.sh` 安装为 `/home/wuzh/.local/libexec/nexus-cd`，权限 `0700`。脚本中的仓库地址和部署目录对应当前服务，迁移服务器时先修改并验证。
+2. 生成专用 SSH 密钥，将公钥以 `restrict,command="/home/wuzh/.local/libexec/nexus-cd" ssh-ed25519 …` 追加到部署账号的 `~/.ssh/authorized_keys`；此账号需要 Docker、Compose、Git、Bash、flock 权限。
+3. GitHub 仓库的 `production` Environment 只允许 `main` 部署；配置以下 environment secrets，不添加人工审批规则即可在检查通过后自动发布。
+
+| Secret | 内容 |
+|---|---|
+| `DEPLOY_HOST` | 当前服务器 `115.190.3.4` |
+| `DEPLOY_PORT` | SSH 端口，当前 `22` |
+| `DEPLOY_USER` | 部署账号，当前 `wuzh` |
+| `DEPLOY_SSH_KEY` | 专用部署私钥 |
+| `DEPLOY_KNOWN_HOSTS` | 经服务器主机公钥核对的 known_hosts 条目；非标准端口使用 `[host]:port` |
+
+密钥只保存到 Environment secrets；不要提交私钥或在日志输出 `.env.local`。更换服务器时核对 SSH host key，不能关闭主机校验。修改 SSH 入口脚本后需重新安装服务器副本。
+
+`scripts/deploy.sh` 按以下顺序发布：构建带 revision 标签的镜像 → 独立临时数据卷验证健康和入口资源 → 标记旧镜像为 `cortex-rollback:<发布号>` → 停止现有 `cortex` → 完整备份 `data/`（包括 root 所有的 SSH／Kubernetes 凭据）并校验归档 → 使用现有 Compose 和 `.env.local` 替换容器 → 只读检查容器健康、公网入口、JS/CSS、Agent 指南、OpenAPI 和 Swagger。生产验证不创建账号或修改任务。临时验证容器只删除其自身匿名卷。
+
+备份位于 `backups/cd-<发布号>/`，含 `data.tgz`、原 Compose、环境文件和记录镜像 ID／SHA／回滚标签的 `release.txt`，目录权限为 `0700`，数据备份由 root 保管。构建或临时验证失败不停止生产；停服或备份失败会尝试启动原容器。替换后的检查失败会使 CD 标红并保留现场，不自动用旧备份覆盖新数据，也不盲目降级可能已经写入新会话的服务。按本文的版本兼容性要求核对后恢复镜像或数据；不要执行 `docker compose down -v`。
+
+CD 沿用服务器上的 `docker-compose.yml`、`.env.local` 和 `data/`，因此当前来源与 Cookie 配置不变。涉及 Compose 基础设施的改动需另行同步服务器配置；仅修改仓库文件不会更改线上 Compose。后续普通发布以 GitHub 合并提交为准，不能从含未提交改动的目录冒充该 SHA 发布。
+
 ## 项目更名与兼容性
 
 产品与开发包已由 Cortex 更名为 Nexus,工作区包名使用 `@nexus/*`。
@@ -100,6 +130,10 @@ corepack pnpm e2e
 `pnpm test` 包含真实本地 HTTP/WS 测试,使用临时 SQLite 和模拟 SSH 可执行文件,不会访问真实 SSH 主机。E2E 固定使用独立的临时服务,默认端口 39901,可通过 `E2E_PORT` 更改,不会复用已启动实例。Chromium 可通过 `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` 使用已有 headless shell。不要为测试清理部署的数据卷。
 
 Playwright 为每次运行生成临时数据目录，并通过内部环境变量 `NEXUS_E2E_DATA_DIR` 传给服务和测试进程；不要手动设置为已有数据目录。普通 Workspace／Agent UI 用例直接在该临时数据库准备独立账号和会话，避免批量注册耗尽同一 IP 的登录配额；注册、登录和账号切换用例仍经过真实 HTTP 接口，生产限流保持不变。服务退出时删除该临时目录。
+
+E2E 的 Node 进程（含数据夹具和临时服务）与浏览器统一使用 `Asia/Shanghai`。不能只设置浏览器的时区，否则 UTC Runner 在上海跨日／跨月后生成的“今天”任务可能落在浏览器当前区间之外。
+
+SQLite 连接在执行 schema 或写入前设置 5 秒的 `busy_timeout`，让账号夹具与临时服务之间的短暂写锁竞争正常等待；超过上限仍失败，不通过重跑整个用例掩盖问题。跨进程写锁回归包含在服务端单元测试中。
 
 CI 的 Chromium 和 WebKit 独立完成，不因另一个浏览器失败而提前取消。失败时下载对应的 `playwright-chromium`／`playwright-webkit` artifact，查看 HTML 报告、截图和 `trace.zip`（`pnpm --filter @nexus/e2e exec playwright show-trace <trace.zip>`）。保留失败证据，不通过跳过用例或全局重试掩盖错误。按测试目标等待进程启动、页面恢复和画布稳定后再交互；日期／状态与布局断言以当前产品规则及 UI 工程规范为准。
 

@@ -4,6 +4,7 @@ www/
 data/
 backups/
 *.local
+.deploy.lock
 .DS_Store
 *.tsbuildinfo
 .vite/

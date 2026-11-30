@@ -3,6 +3,11 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+// Node fixtures and the browser must agree on "today", including month boundaries
+// when a UTC CI runner is still on the previous day in Shanghai.
+const timezoneId = 'Asia/Shanghai';
+process.env.TZ = timezoneId;
+
 // Inherited by the server, global setup and workers, including replacement workers.
 // Only test fixtures can access this directory; no seeding endpoint is exposed.
 process.env.NEXUS_E2E_DATA_DIR ??= mkdtempSync(join(tmpdir(), 'nexus-e2e-'));
@@ -21,7 +26,7 @@ export default defineConfig({
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: {
     baseURL: `http://127.0.0.1:${process.env.E2E_PORT ?? '39901'}`,
-    timezoneId: 'Asia/Shanghai',
+    timezoneId,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
