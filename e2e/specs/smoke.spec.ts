@@ -68,6 +68,7 @@ async function login(page: Page, username: string) {
   await page.getByPlaceholder('密码', { exact: true }).fill(password);
   await page.getByRole('button', { name: '登录', exact: true }).last().click();
   await ready(page);
+  await expect(page.getByRole('link', { name: '查看本周任务', exact: true })).toBeVisible();
 }
 const task = (id: string, title = id) => ({
   id,

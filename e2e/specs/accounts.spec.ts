@@ -14,6 +14,9 @@ async function login(page: Page, username: string, value = password) {
   await page.getByPlaceholder('用户名', { exact: true }).fill(username);
   await page.getByPlaceholder('密码', { exact: true }).fill(value);
   await page.getByRole('button', { name: '登录', exact: true }).last().click();
+  // A changed URL precedes the lazy workbench and its initial request. Wait for
+  // the destination before the next hard navigation can cancel either one.
+  if (value === password) await expect(page.getByRole('link', { name: '查看本周任务', exact: true })).toBeVisible();
 }
 
 test('switches saved users without passwords, isolates data, restores failed login and follows across tabs', async ({ page, context, browser, baseURL }) => {

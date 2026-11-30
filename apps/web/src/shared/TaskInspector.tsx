@@ -101,8 +101,10 @@ export const TaskInspector = forwardRef<TaskInspectorHandle, Props>(function Tas
   const style =
     !docked && !embedded
       ? {
-          right: position ? Math.max(12, window.innerWidth - position.x) : 12,
-          top: position ? Math.max(12, Math.min(position.y, window.innerHeight - 430)) : 12,
+          // Keep the same inspector (and its open document/drafts) on resize.
+          // CSS viewport bounds prevent a desktop anchor from leaving a narrow screen.
+          right: position ? `max(12px, min(calc(100vw - ${position.x}px), calc(100vw - 372px)))` : 12,
+          top: position ? `max(12px, min(${position.y}px, calc(100dvh - 430px)))` : 12,
         }
       : undefined;
   return (
