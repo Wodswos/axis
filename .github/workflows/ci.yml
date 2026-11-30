@@ -1,5 +1,12 @@
 name: checks
-on: [push, pull_request]
+on:
+  pull_request:
+  workflow_call:
+    inputs:
+      ref:
+        description: Exact merged commit to check before deployment
+        required: true
+        type: string
 permissions:
   contents: read
 jobs:
@@ -11,12 +18,19 @@ jobs:
         browser: [chromium, webkit]
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          persist-credentials: false
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Check deployment scripts
+        run: |
+          bash -n scripts/deploy.sh scripts/deploy-ssh.sh
+          node --test scripts/deploy.test.mjs
       - run: pnpm lint:ui
       - run: pnpm typecheck
       - run: pnpm build
