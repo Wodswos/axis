@@ -318,8 +318,23 @@ describe('Agent lifecycle and task integration', () => {
     expect(task.notes).toContain('实现完成');expect(task.notes).toContain('复核完成');
     expect(task.notes!.match(/### Agent 工作记录/g)).toHaveLength(2);
     expect(task.status).not.toBe('done');
+    const documents=h.sync.withStore(h.user,false,store=>store.getData().tasks.filter(t=>t.parentId===h.task && t.kind==='node'));
+    expect(documents).toHaveLength(2);
+    expect(documents.find(t=>t.id===first.documentId)?.notes).toContain('测试通过');
+    expect(task.notes).toContain(first.documentUrl);
     expect(()=>h.service.report(h.user,a.id,{...report,summary:'changed'})).toThrow();
     expect(h.db.agentReports(h.user,h.task)).toHaveLength(2);
+  });
+  it('does not persist a report or orphan delivery document when the TODO backlink fails', async () => {
+    const h=setup(),agent=h.service.create(h.user,h.task,h.input());
+    await wait(()=>h.service.get(h.user,agent.id).stage==='ready');
+    h.sync.withStore(h.user,true,store=>store.updateTask(h.task,{notes:'x'.repeat(99990)}));
+    expect(()=>h.service.report(h.user,agent.id,{requestId:'overflow-report',summary:'result'})).toThrow('100000');
+    expect(h.db.agentReports(h.user,h.task)).toHaveLength(0);
+    const data=h.sync.withStore(h.user,false,store=>store.getData());
+    expect(data.tasks.filter(t=>t.parentId===h.task&&t.kind==='node')).toHaveLength(0);
+    expect(data.tasks.find(t=>t.id===h.task)?.notes).toHaveLength(99990);
+    expect(h.service.get(h.user,agent.id).currentRound?.state).not.toBe('awaiting_review');
   });
   it('cancels an active ACP turn, retains queued messages for explicit continuation', async () => {
     const h=setup('slow'), agent=h.service.create(h.user,h.task,h.input());
@@ -641,7 +656,8 @@ describe('Agent lifecycle and task integration', () => {
     const notes=h.descriptions.read(h.user,h.task).notes;
     h.service.report(h.user,agent.id,{requestId:'design-report',roundId:first.id,summary:'方案 A / B 与取舍'});
     expect(h.service.get(h.user,agent.id).currentRound?.state).toBe('awaiting_review');
-    expect(h.descriptions.read(h.user,h.task).notes).toBe(notes);
+    expect(h.descriptions.read(h.user,h.task).notes).toContain(notes);
+    expect(h.descriptions.read(h.user,h.task).notes).toContain('[交付文档]');
     const revision=h.service.reviewRound(h.user,agent.id,first.id,{requestId:'revise',action:'revise',text:'补充成本'});
     expect(revision.round.id).toBe(first.id);expect(revision.round.state).toBe('running');
     await wait(()=>h.db.agentMessages<AgentMessage>(h.user,agent.id).every(m=>m.state==='delivered'));

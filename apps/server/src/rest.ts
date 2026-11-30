@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { readFileSync, existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, dirname } from 'node:path';
 import type { Hono, Context } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { addDays, buildChildrenMap, canReparent, dateFromDayKey, dayKeyOf, descendantsOf, isProject, logCountOn, MIND_APPEARANCE_FIELDS, periodOfReview, validDayKey, validateNexusData, validateHabitConfig, type Habit, type ReviewPeriod, type Task } from '../../../packages/core/src/index';
@@ -10,6 +10,7 @@ import type { setupSync } from './sync';
 import { RateLimit } from './security';
 import { openapi } from './restSchema';
 import { reviewDayEnd, reviewDayStart } from './reviewZone';
+import { changeReceipt, deliverTask, taskContext, taskSummary } from './taskWorkflow';
 
 type Sync = ReturnType<typeof setupSync>;
 type Result = { body: unknown; status: ContentfulStatusCode; etag?: string };
@@ -102,11 +103,11 @@ export function setupRestApi(app: Hono, db: DB, getSync: () => Sync, currentUser
     const userId = currentUser(c); if (!userId) fail('请先登录', 401);
     const body = fields(await bodyOf(c), ['name', 'permission', 'expiresInDays']);
     title(body.name, 'Token 名称', 80);
-    if (!['read', 'write'].includes(String(body.permission))) fail('permission 需为 read 或 write');
+    if (!['read', 'write', 'execute'].includes(String(body.permission))) fail('permission 需为 read、write 或 execute');
     const days = body.expiresInDays ?? 90;
     if (!Number.isInteger(days) || Number(days) < 1 || Number(days) > 365) fail('有效期需为 1–365 天');
     if (db.listApiTokens(userId).length >= 50) fail('最多保留 50 个 Token，请先撤销不再使用的 Token', 409);
-    const { row, token } = db.createApiToken(userId, String(body.name).trim(), body.permission as 'read' | 'write', Number(days));
+    const { row, token } = db.createApiToken(userId, String(body.name).trim(), body.permission as ApiTokenRow['permission'], Number(days));
     return c.json({ data: tokenInfo(row), token }, 201);
   }));
   app.delete('/api/tokens/:id', guarded(c => {
@@ -122,7 +123,7 @@ export function setupRestApi(app: Hono, db: DB, getSync: () => Sync, currentUser
     const token = db.findApiToken(authorization.slice(7));
     if (!token || !db.getUser(token.user_id)) { c.header('WWW-Authenticate', 'Bearer realm="cortex"'); fail('Token 无效、已撤销或已过期', 401); }
     if (c.req.header('X-Cortex-User') && c.req.header('X-Cortex-User') !== token.user_id) fail('账号不匹配', 409);
-    if (write && token.permission !== 'write') fail('该 Token 只有读取权限', 403);
+    if (write && !['write', 'execute'].includes(token.permission)) fail('该 Token 只有读取权限', 403);
     if (!readLimit.allow(token.user_id)) { c.header('Retry-After', '60'); fail('请求过于频繁，每个账号每分钟最多 240 次', 429); }
     return token;
   };
@@ -130,6 +131,7 @@ export function setupRestApi(app: Hono, db: DB, getSync: () => Sync, currentUser
     app[method](`/api/v1${path}`, guarded(async c => {
       const write = method !== 'get';
       const token = identity(c, write);
+      c.set('apiIdentity', { userId: token.user_id, permission: token.permission });
       const body = write ? await bodyOf(c) : {};
       const key = write ? c.req.header('Idempotency-Key') : undefined;
       if (key !== undefined && !/^[A-Za-z0-9_.:-]{1,128}$/.test(key)) fail('Idempotency-Key 需为 1–128 位字母、数字或 _ . : -');
@@ -143,19 +145,48 @@ export function setupRestApi(app: Hono, db: DB, getSync: () => Sync, currentUser
       let result: Result;
       try {
         result = getSync().withStore(token.user_id, write, store => {
-          const value = operation(c, store, body);
+          const before = write ? store.getData() : undefined;
+          const output = operation(c, store, body);
+          const value = before ? { ...output as object, change: changeReceipt(`${method.toUpperCase()} ${c.req.path}`, before, store.getData()) } : output;
           return { body: value, status, ...(value && typeof value === 'object' && 'data' in value && !Array.isArray(value.data) ? { etag: etag(value.data) } : {}) };
         }, value => { if (key) db.rememberApiRequest(token.user_id, key, fingerprint, status, JSON.stringify(value)); });
       } catch (error) {
         if (error instanceof RestError) throw error;
         // Domain validators run on a disposable staged document, so failed
         // writes never leave partially persisted or broadcast changes.
-        if (error instanceof Error && /^(数据格式错误|习惯|打卡|每日|提醒|复盘|无效的复盘|写下一点|名称|有效期)/.test(error.message)) fail(error.message);
+        if (error instanceof Error && /^(数据格式错误|习惯|打卡|每日|提醒|复盘|无效的复盘|写下一点|名称|有效期|交付文档)/.test(error.message)) fail(error.message);
         throw error;
       }
       return send(c, result);
     }));
   };
+
+  route('get', '/context', (c, store) => {
+    const tasks = store.getData().tasks.filter(task => !task.deletedAt);
+    const active = tasks.filter(task => !['done', 'archived'].includes(task.status));
+    const roots = list(c, active.filter(task => task.parentId === null).sort((a, b) => a.order - b.order || a.id.localeCompare(b.id)));
+    return { data: { account: c.get('apiIdentity'), generatedAt: Date.now(), counts: { tasks: tasks.filter(task => !isProject(task) && task.kind !== 'node').length, active: active.filter(task => task.kind !== 'node').length, projects: active.filter(isProject).length }, roots: { ...roots, data: roots.data.map(task => taskSummary(task as Task)) }, policies: { todoRequired: ['parentId', 'priority', 'dueAt'], timeUnit: 'UTC epoch milliseconds', close: '/api/v1/tasks/{id}/close', executionPermission: 'execute' }, next: { tasks: '/api/v1/tasks', taskContext: '/api/v1/tasks/{id}/context' } } };
+  });
+  route('get', '/tasks/:id/context', (c, store) => {
+    const data = store.getData(), task = data.tasks.find(task => task.id === c.req.param('id') && !task.deletedAt) ?? fail('未找到该节点', 404);
+    const { offset, limit } = list(c, []);
+    return { data: taskContext(data, task, offset, limit) };
+  });
+  route('post', '/tasks/:id/close', (c, store, body) => {
+    fields(body, ['status', 'summary', 'document']);
+    const task = taskById(store, c.req.param('id')!, false);
+    if (task.kind === 'node') fail('交付入口只适用于 TODO 工单');
+    if (!c.req.header('If-Match') || c.req.header('If-Match') === '*') fail('结束任务需先读取工单，并提供其 ETag 作为 If-Match');
+    checkMatch(c, task);
+    if (['done', 'archived'].includes(task.status)) fail('任务已结束，请先核对已有交付记录', 409);
+    if (!['done', 'archived'].includes(String(body.status))) fail('status 需为 done（完成）或 archived（结束）');
+    title(body.summary, '交付摘要', 2000);
+    if (!body.document || typeof body.document !== 'object' || Array.isArray(body.document)) fail('结束任务必须提供 document');
+    const document = fields(body.document as Record<string, unknown>, ['title', 'notes']);
+    title(document.title, '文档标题'); title(document.notes, '文档正文', 95000);
+    const result = deliverTask(store, task, document.title as string, document.notes as string, body.summary as string, body.status as 'done' | 'archived');
+    return { data: { task: store.getData().tasks.find(value => value.id === task.id), document: result } };
+  });
 
   for (const project of [false, true]) {
     const base = project ? '/projects' : '/tasks';
@@ -166,6 +197,7 @@ export function setupRestApi(app: Hono, db: DB, getSync: () => Sync, currentUser
       if (status && !['inbox', 'todo', 'doing', 'done', 'archived'].includes(status)) fail('无效的任务状态');
       if (status) tasks = tasks.filter(task => task.status === status);
       if (q) tasks = tasks.filter(task => `${task.title}\n${task.notes ?? ''}`.toLowerCase().includes(q));
+      if (!project && c.req.query('parentId') !== undefined) tasks = tasks.filter(task => task.parentId === (c.req.query('parentId') || null));
       if (!project && c.req.query('projectId')) {
         const root = taskById(store, c.req.query('projectId')!, true, deleted);
         const ids = descendantsOf(root.id, buildChildrenMap(store.getData().tasks));
@@ -175,6 +207,12 @@ export function setupRestApi(app: Hono, db: DB, getSync: () => Sync, currentUser
     });
     route('post', base, (_c, store, body) => {
       fields(body, project ? PROJECT_FIELDS : TASK_FIELDS); title(body.title);
+      if (!project && body.kind !== 'node') {
+        if (!Object.hasOwn(body, 'parentId')) fail('创建 TODO 必须明确 parentId；顶层请显式使用 null');
+        if (!['P0', 'P1', 'P2', 'P3'].includes(String(body.priority))) fail('创建 TODO 必须明确 priority（P0–P3）');
+        if (!Number.isSafeInteger(body.dueAt) || Number(body.dueAt) < 100000000000 || Number(body.dueAt) > 8640000000000000) fail('创建 TODO 必须明确 dueAt（UTC epoch 毫秒）');
+        if (['done', 'archived'].includes(String(body.status))) fail('请先创建 TODO，再通过 /close 提交交付文档并结束');
+      }
       if (project && body.status !== undefined && !['todo', 'archived'].includes(String(body.status))) fail('项目状态需为 todo 或 archived');
       const task = project ? store.createProject(String(body.title)) : store.createTask({ ...body, project: false, status: (body.status ?? (body.kind === 'node' || body.parentId ? 'todo' : 'inbox')) as Task['status'] } as Partial<Task>);
       const next = { ...task, ...body } as Task;
@@ -186,6 +224,11 @@ export function setupRestApi(app: Hono, db: DB, getSync: () => Sync, currentUser
     route('patch', `${base}/:id`, (c, store, body) => {
       fields(body, project ? PROJECT_FIELDS : TASK_FIELDS);
       const task = taskById(store, c.req.param('id')!, project); checkMatch(c, task);
+      if (!project && task.kind !== 'node' && body.status !== task.status && ['done', 'archived'].includes(String(body.status))) fail('结束 TODO 必须使用 /close 创建文档并回填工单', 409);
+      if (!project && task.kind === 'node' && Object.hasOwn(body, 'kind') && body.kind !== 'node') {
+        if (!['P0', 'P1', 'P2', 'P3'].includes(String(body.priority)) || !Number.isSafeInteger(body.dueAt) || Number(body.dueAt) < 100000000000 || Number(body.dueAt) > 8640000000000000) fail('转换为 TODO 必须明确 priority 和 dueAt');
+        if (['done', 'archived'].includes(String(body.status ?? task.status))) fail('转换为 TODO 后请通过 /close 结束任务');
+      }
       if (project && body.status !== undefined && !['todo', 'archived'].includes(String(body.status))) fail('项目状态需为 todo 或 archived');
       validateTask(store, { ...task, ...body } as Task);
       const { status, ...patch } = body;
@@ -283,7 +326,6 @@ export function setupRestApi(app: Hono, db: DB, getSync: () => Sync, currentUser
     store.docs.root.transact(() => { for (const key of [...values.keys()]) if (key.startsWith(`${review.id}/`)) values.delete(key); });
     return { data: { id: review.id, deleted: true } };
   });
-  app.all('/api/v1/*', c => c.json({ error: '接口不存在或方法不支持' }, 404));
 
   app.get('/api/openapi.json', c => c.json(openapi));
   const bundledGuide = join(here, 'docs', 'agent-guide.md');
@@ -295,6 +337,15 @@ export function setupRestApi(app: Hono, db: DB, getSync: () => Sync, currentUser
     if (path === '/api/skill.md') c.header('Content-Disposition', 'attachment; filename="SKILL.md"');
     c.header('X-Content-Type-Options', 'nosniff');
     return c.body(readFileSync(guidePath));
+  });
+  app.get('/api/references/:file', c => {
+    const file = c.req.param('file');
+    if (!['tasks.md', 'execution.md', 'bound-agent.md', 'feedback.md', 'habits-reviews.md'].includes(file)) return c.text('参考文档不存在', 404);
+    const path = join(dirname(guidePath), 'references', file);
+    if (!existsSync(path)) return c.text('请先构建 Agent 参考文档', 503);
+    c.header('Content-Type', 'text/plain; charset=utf-8');
+    c.header('X-Content-Type-Options', 'nosniff');
+    return c.body(readFileSync(path));
   });
   const swaggerDir = existsSync(join(here, 'swagger')) ? join(here, 'swagger') : join(here, '..', 'dist', 'swagger');
   for (const file of ['swagger-ui.css', 'swagger-ui-bundle.js']) app.get(`/api/docs/${file}`, c => {

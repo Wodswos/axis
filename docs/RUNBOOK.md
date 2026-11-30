@@ -543,3 +543,12 @@ SSH 的非交互启动不调用 `.bashrc` 中手动定义的 `proxy on`。`faile
 构建新镜像后保留当前镜像 tag，停服务备份完整 data，再替换。上线只读检查 health、入口资源、Swagger／guide、新工作台路由及已有 Agent 的进程身份，生产不创建测试任务或发送测试指令。
 
 刚发布即失败且尚未产生新会话时，可恢复旧镜像并按需要恢复发布前完整备份。**新原生会话创建后不可盲目热降级旧镜像**：旧代码不认识宿主的状态与凭据保留规则；应先保留数据、确认结束或交接新会话，再恢复兼容代码。不能用旧备份覆盖升级后新增的用户成果来宣称无损回滚。
+
+
+## 结构化 Agent API 与交付规范（2026-11-30）
+
+此次构建同时打包 SKILL.md 与 references/，新增公开 `/api/references/*.md`。检查入口引用与文件同步，不只复制 SKILL.md。REST 新增 context、Task context、close 和 execute 权限的受管执行子集。数据库沿用原 api_tokens.permission 字段，不迁移历史任务、Token 或 Workspace；原 read/write Token 不获得执行权限。
+
+Agent REST 创建 TODO 需明确 parentId、priority、dueAt；完成／结束改用 close。老客户端缺字段返回 400，直接改 done/archived 返回 409。网页手工流程保持兼容。报告现在生成文本子节点和工单回链，历史报告不自动补文档；常规新报告与 close 都在同事务内完成文档及回填。回滚不应删除这些用户文档。旧镜像不支持 execute 写入能力，回滚后需恢复兼容版本再继续自动执行，不把 Token 改成 write 来模拟执行权限。
+
+构建和回归使用独立临时数据。仍按本手册保留回滚镜像、停服备份完整 data 后替换；上线只读检查 health、静态资源、设置页入口、公开指南／全部参考文档／OpenAPI。生产不新建 Token、任务或测试 Agent。

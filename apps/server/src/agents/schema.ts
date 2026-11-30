@@ -59,6 +59,7 @@ export const agentSecuritySchemes = {
 const hierarchyNode = object({ id: text, title: text, parentId: { type: "string", nullable: true }, status: text, url: text });
 const hierarchy = object({ taskId: text, parentId: { type: "string", nullable: true }, depth: { type: "integer" }, path: { type: "array", items: hierarchyNode, description: "根节点到当前任务的有序路径，包含当前任务" }, children: { type: "array", items: hierarchyNode }, childrenLimit: { type: "integer", enum: [100] } });
 export const agentSchemas = {
+  AgentCallbackReceipt: object({ operation: text, outcome: { type: 'string', enum: ['applied'] }, agentId: text, taskId: text, documentId: text, documentUrl: text, taskCompleted: { type: 'boolean', enum: [false] } }),
   WorkspaceAgent: object({
     id: text,
     taskId: text,
@@ -252,6 +253,7 @@ export const agentSchemas = {
     error: text,
   }),
   AgentReport: object({
+    documentId: text, documentUrl: text,
     suggestions,
     id: text,
     agentId: text,
@@ -285,7 +287,7 @@ export const agentSchemas = {
         type: "boolean",
         default: false,
         description:
-          "默认只保存独立报告；明确设为 true 才追加工作记录到任务正文。",
+          "始终创建交付文档并向任务回填摘要和链接；true 额外追加完整工作记录，不自动完成 Task。",
       },
     },
     ["requestId", "summary"],
@@ -325,7 +327,7 @@ function add(
     responses: {
       "200": {
         description: "成功",
-        content: { "application/json": { schema: object({ data: result }) } },
+        content: { "application/json": { schema: object({ data: result, ...(scoped && method !== 'get' ? { change: ref('AgentCallbackReceipt') } : {}) }) } },
       },
       "400": { description: "输入无效" },
       "401": { description: "未登录或执行凭据无效" },
@@ -466,7 +468,7 @@ add(
 add(
   "/api/agent-context/{id}/reports",
   "post",
-  "保存独立报告及可选下一步建议，用户可直接回复继续；不自动完成 Task",
+  "原子保存报告、交付文档和工单回填；用户可直接回复继续，不自动完成 Task",
   ref("AgentReport"),
   ref("AgentReportInput"),
   true,

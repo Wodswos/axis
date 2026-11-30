@@ -15,3 +15,5 @@ apps/mobile
 !docs/skills/
 !docs/skills/nexus-api/
 !docs/skills/nexus-api/SKILL.md
+!docs/skills/nexus-api/references/
+!docs/skills/nexus-api/references/*.md

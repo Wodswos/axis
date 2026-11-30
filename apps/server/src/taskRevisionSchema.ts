@@ -3,7 +3,9 @@ const revision = { type: 'object', properties: {
   id: text, taskId: text, title: text, notes: text, createdAt: { type: 'number' }, author: text,
   source: { type: 'string', enum: ['initial', 'user', 'api', 'agent', 'restore'] }, agentId: text, roundId: text, restoredFrom: text,
 } };
-export const taskRevisionSchemas = { TaskRevision: revision };
+export const taskRevisionSchemas = { TaskRevision: revision,
+  DescriptionReceipt: { type: 'object', properties: { operation: text, outcome: { type: 'string', enum: ['applied'] }, taskId: text, url: text, beforeRevisionId: text, afterRevisionId: text, title: { type: 'object', properties: { before: text, after: text } }, notes: { type: 'object', description: 'before/after 含 characters、sha256，不重复全文' } } },
+};
 export const taskRevisionPaths: Record<string, Record<string, unknown>> = {};
 for (const collection of ['tasks', 'projects']) {
   const base = `/api/v1/${collection}/{taskId}`;
@@ -18,7 +20,7 @@ for (const collection of ['tasks', 'projects']) {
     (taskRevisionPaths[path] ??= {})[method] = { tags: ['任务'], summary, operationId: `${method}_${path.replace(/[^a-zA-Z0-9]/g, '_')}`,
       parameters: [{ name: 'taskId', in: 'path', required: true, schema: text }, ...(path.includes('{revisionId}') ? [{ name: 'revisionId', in: 'path', required: true, schema: text }] : []), ...(suffix === '/revisions' ? [{ name: 'offset', in: 'query', schema: { type: 'integer', minimum: 0 } }] : [])],
       ...(body ? { requestBody: { required: true, content: { 'application/json': { schema: body } } } } : {}),
-      responses: { 200: { description: '成功', content: { 'application/json': { schema: { type: 'object', properties: { data: output } } } } }, 409: { description: '正文已变化，请重新读取合并后提交' }, 404: { description: '此账号下不存在任务或版本' } },
+      responses: { 200: { description: '成功', content: { 'application/json': { schema: { type: 'object', properties: { data: output, ...(method !== 'get' ? { change: { $ref: '#/components/schemas/DescriptionReceipt' } } : {}) } } } } }, 409: { description: '正文已变化，请重新读取合并后提交' }, 404: { description: '此账号下不存在任务或版本' } },
     };
   }
 }

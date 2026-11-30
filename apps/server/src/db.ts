@@ -6,7 +6,7 @@ import { TaskRevisions } from './taskRevisions';
 import { BrowserLogins } from './browserLogins';
 import { AgentStore } from './agents/store';
 
-export interface ApiTokenRow { id: string; user_id: string; name: string; token_hash: string; permission: 'read' | 'write'; created_at: number; expires_at: number }
+export interface ApiTokenRow { id: string; user_id: string; name: string; token_hash: string; permission: 'read' | 'write' | 'execute'; created_at: number; expires_at: number }
 export interface ApiRequestRow { fingerprint: string; status: number; response: string }
 const tokenHash = (token: string) => createHash('sha256').update(token).digest('hex');
 
@@ -385,7 +385,7 @@ export class DB {
   listApiTokens(userId: string): ApiTokenRow[] {
     return this.db.prepare('SELECT * FROM api_tokens WHERE user_id = ? ORDER BY created_at DESC, id').all(userId) as unknown as ApiTokenRow[];
   }
-  createApiToken(userId: string, name: string, permission: 'read' | 'write', days: number): { row: ApiTokenRow; token: string } {
+  createApiToken(userId: string, name: string, permission: 'read' | 'write' | 'execute', days: number): { row: ApiTokenRow; token: string } {
     const token = `ctx_${randomBytes(32).toString('hex')}`;
     const row: ApiTokenRow = { id: crypto.randomUUID(), user_id: userId, name, permission, token_hash: tokenHash(token), created_at: Date.now(), expires_at: Date.now() + days * 86400000 };
     this.db.prepare('INSERT INTO api_tokens (id,user_id,name,token_hash,permission,created_at,expires_at) VALUES (?,?,?,?,?,?,?)').run(row.id, row.user_id, row.name, row.token_hash, row.permission, row.created_at, row.expires_at);

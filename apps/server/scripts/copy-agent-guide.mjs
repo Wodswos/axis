@@ -1,4 +1,4 @@
-import { copyFileSync, mkdirSync } from 'node:fs';
+import { copyFileSync, mkdirSync, cpSync } from 'node:fs';
 
 // Keep the downloadable Skill and the public guide on the same version.
 const output = new URL('../dist/docs/', import.meta.url);
@@ -7,3 +7,5 @@ copyFileSync(
   new URL('../../../docs/skills/nexus-api/SKILL.md', import.meta.url),
   new URL('agent-guide.md', output),
 );
+
+cpSync(new URL('../../../docs/skills/nexus-api/references/', import.meta.url), new URL('references/', output), { recursive: true });

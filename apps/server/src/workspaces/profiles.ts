@@ -1,3 +1,4 @@
+import { executionPaths } from '../executionApi';
 import { createHash, randomUUID } from 'node:crypto';
 import type { Context, Hono } from 'hono';
 import { activeTasks, EMPTY_WORKSPACE, validateWorkspaceProfile, type WorkspaceProfile } from '../../../../packages/core/src/index';
@@ -35,9 +36,9 @@ export function setupWorkspaceProfiles(
     if (!profile) throw new WorkspaceError('Workspace 档案不存在', 404);
     return profile;
   });
-  app.get('/api/workspace-profiles', handle((_c, userId) => sync().withStore(userId, false, store =>
+  app.on('GET', executionPaths('get', '/api/workspace-profiles'), handle((_c, userId) => sync().withStore(userId, false, store =>
     (store.getData().workspaceProfiles ?? []).filter(profile => profile.deletedAt == null))));
-  app.get('/api/workspace-profiles/:id', handle((c, userId) => read(userId, c.req.param('id')!)));
+  app.on('GET', executionPaths('get', '/api/workspace-profiles/:id'), handle((c, userId) => read(userId, c.req.param('id')!)));
   app.post('/api/workspace-profiles', handle(async (c, userId) => {
     const row = await body(c, ['requestId', 'name', 'taskId', 'config', 'promptTemplate']);
     if (typeof row.requestId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(row.requestId)) throw new WorkspaceError('请求 ID 无效');

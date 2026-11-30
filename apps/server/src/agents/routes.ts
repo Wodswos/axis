@@ -1,3 +1,4 @@
+import { executionPaths } from '../executionApi';
 import type { Context, Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 import type { DB } from "../db";
@@ -69,9 +70,9 @@ export function setupAgents(
         const taskId = context.req.query("taskId");
         if (taskId && taskId !== identity.agent.taskId)
           return context.json({ error: "凭据不属于此任务" }, 403);
-        return context.json({
-          data: await operation(context, identity.userId, id),
-        });
+        const data = await operation(context, identity.userId, id);
+        const report = data as { documentId?: string; documentUrl?: string } | null;
+        return context.json({ data, ...(context.req.method !== 'GET' ? { change: { operation: `${context.req.method} ${context.req.path}`, outcome: 'applied', agentId: id, taskId: identity.agent.taskId, ...(report?.documentId ? { documentId: report.documentId, documentUrl: report.documentUrl, taskCompleted: false } : {}) } } : {}) });
       } catch (reason) {
         if (
           reason instanceof WorkspaceError &&
@@ -88,8 +89,7 @@ export function setupAgents(
     return value as Record<string, unknown>;
   };
   app.post("/api/workspace-environments/:id/destroy", handle(async (c, u) => service.destroyEnvironment(u, c.req.param("id")!, await body(c))));
-  app.get(
-    "/api/agent-providers",
+  app.on('GET', executionPaths('get', '/api/agent-providers'),
     handle((_, userId) => service.providers(userId)),
   );
   app.post(
@@ -116,8 +116,7 @@ export function setupAgents(
       service.bind(u, c.req.param("taskId")!, await body(c)),
     ),
   );
-  app.get(
-    "/api/agents/:id/conversation",
+  app.on('GET', executionPaths('get', '/api/agents/:id/conversation'),
     handle((c, u) =>
       service.snapshot(
         u,
@@ -192,8 +191,7 @@ export function setupAgents(
         .map((row) => service.get(userId, row.id)),
     ),
   );
-  app.get(
-    "/api/agent-products",
+  app.on('GET', executionPaths('get', '/api/agent-products'),
     handle(() => AGENT_PRODUCT_PRESETS),
   );
   app.post(
@@ -206,8 +204,7 @@ export function setupAgents(
     "/api/agent-workbench",
     handle((_, userId) => service.workbench(userId)),
   );
-  app.get(
-    "/api/tasks/:taskId/agent-prompt",
+  app.on('GET', executionPaths('get', '/api/tasks/:taskId/agent-prompt'),
     handle((context, userId) =>
       service.prompt(
         userId,
@@ -216,14 +213,12 @@ export function setupAgents(
       ),
     ),
   );
-  app.get(
-    "/api/tasks/:taskId/agents",
+  app.on('GET', executionPaths('get', '/api/tasks/:taskId/agents'),
     handle((context, userId) =>
       service.list(userId, context.req.param("taskId")!),
     ),
   );
-  app.post(
-    "/api/tasks/:taskId/agents",
+  app.on('POST', executionPaths('post', '/api/tasks/:taskId/agents'),
     handle(async (context, userId) =>
       service.create(
         userId,
@@ -233,12 +228,10 @@ export function setupAgents(
       ),
     ),
   );
-  app.get(
-    "/api/agents/:id",
+  app.on('GET', executionPaths('get', '/api/agents/:id'),
     handle((context, userId) => service.get(userId, context.req.param("id")!)),
   );
-  app.get(
-    "/api/agents/:id/events",
+  app.on('GET', executionPaths('get', '/api/agents/:id/events'),
     handle((context, userId) =>
       service.events(
         userId,
@@ -359,8 +352,7 @@ export function setupAgents(
       ),
     ),
   );
-  app.post(
-    "/api/agents/:id/messages",
+  app.on('POST', executionPaths('post', '/api/agents/:id/messages'),
     handle(async (context, userId) => {
       const value = await body(context);
       return service.send(userId, context.req.param("id")!, {

@@ -32,6 +32,8 @@ export interface AgentReport {
   verification: string;
   remaining: string;
   artifacts: string[];
+  documentId?: string;
+  documentUrl?: string;
   suggestions?: AgentSuggestion[];
   createdAt: number;
 }
@@ -146,8 +148,8 @@ export const DEFAULT_AGENT_PROMPT = `你正在处理 Nexus 任务「{{task_title
 2. 每次 API 请求前读取 NEXUS_AGENT_TOKEN_FILE 指向的文件；未配置文件时使用 NEXUS_AGENT_TOKEN，以 Authorization: Bearer 认证。不要缓存或输出凭据。遇到 401 时重新读取文件，以原请求 ID 重试一次；仍失败则报告认证问题。
 3. 明确本次推进范围。仅有标题或关键信息不足时，先提出 1–3 个具体问题，再开展依赖答案的工作；信息充分则直接推进。提问和下一步建议的格式见上下文 interactionGuide。用户只要求讨论、设计或探索时，不扩大为代码实现。
 4. 实现任务时完成必要验证，再提交代码、推送独立分支并创建或更新 PR；用户对提交、推送、发布与部署的具体要求优先，不自动合并 PR。遇到阻塞如实说明，不伪造测试、提交或产物。
-5. 将经确认的设计、取舍及执行结果合并写回 Task 正文：向 descriptionUrl 提交 {expectedRevisionId:revision.id,notes}。保留原文和其他人的有效内容；版本冲突时重新读取并合并。纯探索或用户要求只保存报告时不改正文。
-6. 完成后向 reportUrl 提交 {requestId,roundId,summary,verification,remaining,artifacts,suggestions?}；roundId 使用最新上下文 currentRound.id，requestId 为唯一 ID。报告写明实际成果、验证、未完成事项和真实链接。不擅自将 Task 标记完成；清理环境按用户要求执行，保留代码和历史。`;
+5. 将经确认的设计、取舍及执行结果合并写回 Task 正文：向 descriptionUrl 提交 {expectedRevisionId:revision.id,notes}。保留原文和其他人的有效内容；版本冲突时重新读取并合并。纯探索的结论通过交付报告保存。
+6. 完成后向 reportUrl 提交 {requestId,roundId,summary,verification,remaining,artifacts,suggestions?}；roundId 使用最新上下文 currentRound.id，requestId 为唯一 ID。报告写明实际成果、关键决策、验证、未完成事项和真实链接。服务端会原子创建交付文档并回填工单摘要／链接，返回 documentId/documentUrl；向用户简洁反馈实际变更与工单、文档链接。不擅自将 Task 标记完成；清理环境按用户要求执行，保留代码和历史。`;
 
 export const AGENT_PRODUCT_PRESETS: readonly AgentProductPreset[] = [
   { id: 'codex-native', name: 'Codex', mode: 'codex', command: 'codex app-server', executable: 'codex', description: '原生 App Server：对话、工具、审批和持久会话。', verified: false },

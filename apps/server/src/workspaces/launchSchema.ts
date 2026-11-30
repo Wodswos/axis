@@ -9,8 +9,8 @@ export const workspaceLaunchPaths = {
         requestId: { type: 'string', maxLength: 128 }, name: { type: 'string', maxLength: 120 }, workspaceId: { type: 'string', description: '采用的 Workspace 模板 ID' }, config: { $ref: '#/components/schemas/WorkspaceConfig' },
         resourceId: { type: 'string', description: '可选，关联已有环境资源' },
         agent: { type: 'object', additionalProperties: false, required: ['name', 'mode', 'command'], properties: {
-          workspaceId: { type: 'string', nullable: true }, name: { type: 'string' }, mode: { type: 'string', enum: ['acp', 'tmux'] },
-          command: { type: 'string' }, prompt: { type: 'string' }, directory: { type: 'string' }, worktree: { type: 'boolean' }, worktreeName: { type: 'string', pattern: '^[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}$' },
+          workspaceId: { type: 'string', nullable: true }, name: { type: 'string' }, mode: { type: 'string', enum: ['codex', 'claude', 'acp', 'tmux'] },
+          providerId: { type: 'string' }, model: { type: 'string' }, persistentSession: { type: 'boolean', default: true }, isolatedDirectory: { type: 'boolean' }, terminalPolicy: { type: 'string', enum: ['on-demand', 'create', 'disabled'] }, command: { type: 'string' }, prompt: { type: 'string' }, directory: { type: 'string' }, worktree: { type: 'boolean' }, worktreeName: { type: 'string', pattern: '^[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}$' },
           productId: { type: 'string' }, round: { $ref: '#/components/schemas/AgentRoundInput' },
           pane: { $ref: '#/components/schemas/WorkspacePane' },
         } },

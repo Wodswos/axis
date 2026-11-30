@@ -1,3 +1,4 @@
+import { executionPaths } from '../executionApi';
 import { workspaceLaunchOperationId } from './identity';
 import { createHash } from 'node:crypto';
 import type { Context, Hono } from 'hono';
@@ -80,7 +81,7 @@ export function setupWorkspaceLaunch(
     }
   }, 1500);
   timer.unref();
-  app.post('/api/tasks/:taskId/workspace-launch', async c => {
+  app.on('POST', executionPaths('post', '/api/tasks/:taskId/workspace-launch'), async c => {
     const userId = currentUser(c);
     if (!userId) return c.json({ error: '请先登录' }, 401);
     if (!limit.allow(userId)) return c.json({ error: '创建请求过多，请稍后重试' }, 429);

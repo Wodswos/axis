@@ -20,9 +20,9 @@ Swagger：[在线交互文档](http://115.190.3.4:30090/api/docs)。机器可读
 API 基址为 `http://115.190.3.4:30090/api/v1`。如果使用自己的 Nexus 实例，替换来源地址，
 保留 `/api/v1`、`/api/docs` 和 `/api/openapi.json` 路径。
 
-在应用「设置 → Agent API」创建独立 Token，选择只读或读写及有效期。Token 只显示一次，
+在应用「设置 → Agent API」创建独立 Token，选择只读、读写或读写与执行及有效期。Token 只显示一次，
 服务端仅保存 SHA-256 摘要；可随时撤销。每个账号最多 50 个 Token。
-Token 只能访问所属账号的下述业务数据，不授予账号管理、备份、SSH 或 tmux 权限。
+Token 只访问所属账号；execute 在业务读写之外可使用下文列出的受管执行接口。所有 Token 均不授予账号管理、备份、原始终端或工具审批权限。
 Token 管理使用现有登录 Cookie：`GET/POST /api/tokens`、`DELETE /api/tokens/:id`；
 Agent Token 不能给自己创建新 Token。Token 不包含在任务 JSON 备份中。
 
@@ -34,10 +34,28 @@ curl "$NEXUS_URL/api/v1/tasks?status=doing&limit=100" -H "Authorization: Bearer 
 curl "$NEXUS_URL/api/v1/tasks" \
   -H "Authorization: Bearer $NEXUS_TOKEN" -H 'Content-Type: application/json' \
   -H 'Idempotency-Key: example-create-task-001' \
-  -d '{"title":"整理本周计划","status":"todo","parentId":"PROJECT_ID"}'
+  -d '{"title":"整理本周计划","status":"todo","parentId":"PROJECT_ID","priority":"P1","dueAt":1796205600000}'
 ```
 
 公网入口目前为 HTTP；需要在不受信网络传送 Token 时，应通过部署者配置的 HTTPS/VPN 访问。
+
+## 结构化 Agent 工作流（1.1）
+
+Skill 入口与参考文档分别随构建发布于 `/api/guide.md` 和 `/api/references/{tasks,execution,bound-agent,feedback,habits-reviews}.md`。本地安装需复制整个 `docs/skills/nexus-api/` 目录；远程入口按相对链接按需读取。
+
+| 用户需求 | 接口与约定 |
+| --- | --- |
+| 快速掌握 workspace | `GET /api/v1/context` 返回全局计数、分页活动根节点和规范；`GET /api/v1/tasks/{id}/context` 返回目标正文、完整路径、分页子节点、资源及继承绑定，项目 ID 也支持。无需读完整账号正文。 |
+| 在正确位置创建 Task | 按 ID／完整路径定位；创建 TODO 必须显式 parentId（顶层 null）、priority=P0–P3、dueAt=UTC epoch 毫秒。startAt 可选，不晚于 dueAt。时间／优先级缺失需澄清或使用用户已有明确约定。 |
+| 完整简练的变更回执 | 成功写入在原 data 外追加 change：业务含字段 before/after、级联对象、路径／链接和 changedCount；长正文用字符数及 SHA-256。正文接口给前后版本；异步执行给 accepted 与资源状态。详见 [反馈约定](skills/nexus-api/references/feedback.md)。 |
+| 创建受管 Workspace／Agent | 用 execute Token 读取有效配置／已有实例／会话，调用 `/api/v1/tasks/{taskId}/workspace-launch` 或 `/agents`，轮询真实环境／Agent 状态。详见 [执行流程](skills/nexus-api/references/execution.md)。 |
+| 结束必须文档化 | `POST /api/v1/tasks/{id}/close` 原子创建子文本节点、回填摘要及链接、设置 done/archived；绑定 Agent report 也始终文档化，但不自动完成 TODO。 |
+
+`/close` 请求为 `{status:"done"|"archived",summary,document:{title,notes}}`，必须带 GET 单任务的准确 If-Match，推荐 Idempotency-Key；返回 `{data:{task,document},change}`。summary 最多 2000 字符，document.notes 非空且最多 95000 字符。工单及文档实际正文各不超过 100000 字符；失败不会只保存一半。文档包含结果、关键决策、实际验证、真实产物及遗留事项。重复结束返回 409；同幂等键成功回放不重复创建文档。
+
+**兼容边界：** 已有 read/write Token 权限不变；没有迁移或修改历史任务。Agent REST 新建 TODO 缺字段返回 400，直接 PATCH done/archived 返回 409，文本节点转 TODO 同样需明确 priority/dueAt。项目、文档节点豁免 TODO 排期；网页手动操作保持兼容。旧调用方应更新创建请求和完成流程。任务完成不代表停止 Agent 或删除环境。
+
+execute 需在设置中显式创建“读写与执行”Token。受管端点沿用浏览器服务的验证、账号隔离和 requestId 幂等，不开放原始终端、权限审批、清理、连接／凭据管理。完整可用子集以 OpenAPI 的 executionBearer 为准，限流每账号每分钟 120 次。绑定 nxa_ 凭据不能升级为 execute。
 
 ## 接口范围
 
@@ -54,11 +72,11 @@ curl "$NEXUS_URL/api/v1/tasks" \
 创建时间等服务端字段；未知字段直接返回 400。父任务必须存在于同一账号，禁止形成层级循环。
 
 列表返回 `{data: [...], total, offset, limit}`，默认 100 条，最多 500 条；分页使用 offset。
-项目/任务支持 `q`、`status`，任务还支持 `projectId`（项目下全部层级），复盘支持 `kind=daily|weekly`。
+项目/任务支持 `q`、`status`，任务还支持 `projectId`（项目下全部层级）和 `parentId`（直接子节点；空字符串为顶层），复盘支持 `kind=daily|weekly`。
 任务、项目和习惯默认排除软删除数据，可用 `includeDeleted=true` 查询。单对象返回 `{data: {...}}`。
 
 数据节点分为 TODO 任务（`kind=todo`）和文本节点（`kind=node`），均通过 `/tasks` 读写。文本节点可作为叶子记录标题、正文和标签，也可包含子节点。项目使用 `/projects` 创建，保持独立的项目根身份。
-创建文本节点未指定状态时默认 `todo`，用于进入常规内容工作区。创建 TODO 任务时，有父节点默认 `todo`，顶层默认 `inbox`。文本节点转换与创建会显式记录 `project=false`。更改 TODO 状态沿用网页的完成时间规则。
+创建文本节点未指定状态时默认 `todo`，用于进入常规内容工作区。创建 TODO 任务时，有父节点默认 `todo`，顶层默认 `inbox`。文本节点转换与创建会显式记录 `project=false`。TODO 创建必须显式指定 parentId、priority 和 dueAt；结束使用 /close，仍沿用网页的完成时间规则。
 删除任务/项目会连同子树软删除，恢复沿用回收站规则。习惯删除保留打卡记录，可恢复。
 **复盘没有回收站，DELETE 会删除该份复盘正文和汇总快照**；任务与独立备份不受影响。
 
@@ -116,7 +134,7 @@ requestId 为 1–128 位字母、数字、下划线或连字符，相同逻辑�
 
 ## Workspace 与 Agent 接口
 
-以下控制接口使用 `browserSession`，业务 Token 不授予执行权限。普通 JSON 响应外层为 `{data: ...}`，SSE 与终端 WebSocket 使用各自帧格式；完整字段以 [OpenAPI](/api/openapi.json) 为准。
+以下 /api 控制接口使用 `browserSession`；/api/v1 的受管执行子集可使用 execute Token，普通 read/write Token 不授予执行权限。普通 JSON 响应外层为 `{data: ...}`，SSE 与终端 WebSocket 使用各自帧格式；完整字段以 [OpenAPI](/api/openapi.json) 为准。
 
 | 用途 | 接口 |
 | --- | --- |
@@ -151,7 +169,7 @@ Workspace Agent 的专用执行凭据使用 `agentBearer`（`nxa_` 前缀）。�
 
 上下文新增 `hierarchy` 和 `hierarchyUrl`：`path` 按根节点到当前 Task 排序，包含节点 ID、标题、父 ID、状态和页面 URL；`depth` 为当前层数，`children` 最多返回 100 个直接子节点。沿用绑定 Agent 凭据与可选 `taskId` 核验，不提供其他账号的层级。默认 Prompt 包含 Task ID 和层级标题；已有会话通过重新读取上下文获得最新层级，不覆盖历史指令。
 
-上下文给出 messagesUrl、acknowledgeUrl、eventsUrl、reportUrl、descriptionUrl 和 taskUrl，以及 revision、currentRound、历史报告和实际仓库分支。报告持久化并进入本轮待验收，默认不追加正文。显式 writeBack:true 才追加；正文更新使用带 expectedRevisionId 的 description 接口，不自动完成整个任务。逐 Agent 确认消息、回报幂等和账号归属检查均由服务端执行。公开指南已有这一调用流程，可直接提供 [指南 URL](/api/guide.md)。
+上下文给出 messagesUrl、acknowledgeUrl、eventsUrl、reportUrl、descriptionUrl 和 taskUrl，以及 revision、currentRound、历史报告和实际仓库分支。报告、交付文档子节点和工单中的摘要／文档链接原子持久化，再进入本轮待验收。返回 documentId/documentUrl；显式 writeBack:true 额外追加完整报告；正文更新使用带 expectedRevisionId 的 description 接口，不自动完成整个任务。逐 Agent 确认消息、回报幂等和账号归属检查均由服务端执行。公开指南已有这一调用流程，可直接提供 [指南 URL](/api/guide.md)。
 
 
 ## Workspace、轮次和正文版本（2026-11-24）

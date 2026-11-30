@@ -5,6 +5,7 @@ import { agentPaths, agentSchemas, agentSecuritySchemes } from './agents/schema'
 import { kubernetesPaths, kubernetesSchemas } from './workspaces/kubernetesSchema';
 import { taskRevisionPaths, taskRevisionSchemas } from './taskRevisionSchema';
 import { authPaths } from './authSchema';
+import { executionRoutes } from './executionApi';
 
 const ref = (name: string) => ({ $ref: `#/components/schemas/${name}` });
 const text = { type: 'string' }, timestamp = { type: 'number', nullable: true, description: 'UTC epoch 毫秒；null 表示未设置' };
@@ -47,7 +48,7 @@ const mutationHeaders = [
 const errors = Object.fromEntries([400, 401, 403, 404, 409, 412, 413, 415, 429, 500].map(code => [code, { description: ({ 400: '参数或 JSON 无效', 401: 'Token 无效或过期', 403: '只读 Token 不允许写入或来源不受信任', 404: '当前账号中不存在该对象', 409: '幂等键冲突、账号不匹配或 Token 数量上限', 412: 'If-Match 与最新 ETag 不一致', 413: '请求体超过 64 KiB', 415: '需使用 application/json', 429: '请求限流', 500: '服务端错误，写入未提交' } as Record<number, string>)[code], content: { 'application/json': { schema: ref('Error') } } }]));
 const paths: Record<string, Record<string, unknown>> = {};
 function operation(path: string, method: string, summary: string, tag: string, schema: object, options: { list?: boolean; body?: object; parameters?: object[]; created?: boolean; description?: string; security?: object[] } = {}) {
-  const output = options.list ? { type: 'object', properties: { data: { type: 'array', items: schema }, total: { type: 'integer' }, limit: { type: 'integer' }, offset: { type: 'integer' } } } : { type: 'object', properties: { data: schema } };
+  const output = options.list ? { type: 'object', properties: { data: { type: 'array', items: schema }, total: { type: 'integer' }, limit: { type: 'integer' }, offset: { type: 'integer' } } } : { type: 'object', properties: { data: schema, ...(method !== 'get' ? { change: ref('ChangeReceipt') } : {}) } };
   (paths[path] ??= {})[method] = {
     summary, tags: [tag], description: options.description,
     operationId: `${method}_${path.replace(/[^a-zA-Z0-9]+/g, '_')}`,
@@ -60,12 +61,19 @@ function operation(path: string, method: string, summary: string, tag: string, s
 for (const [collection, tag, schema, properties] of [['tasks', '任务', 'Task', task], ['projects', '项目', 'Project', project], ['habits', '习惯', 'Habit', habit]] as const) {
   const base = `/api/v1/${collection}`;
   operation(base, 'get', `查询${tag}列表`, tag, ref(schema), { list: true, parameters: [...paging, includeDeleted, ...(collection !== 'habits' ? [query('q', text, '标题与备注搜索'), query('status', task.status), ...(collection === 'tasks' ? [query('projectId', text, '项目 ID，包含所有层级的后代任务')] : [])] : [])] });
-  operation(base, 'post', `创建${tag}`, tag, ref(schema), { created: true, body: input(properties, [collection === 'habits' ? 'name' : 'title']), description: collection === 'tasks' ? 'kind=node 创建文本节点，可独立记录内容或包含子节点。未指定状态时，文本节点和有父节点的 TODO 任务默认 todo，顶层 TODO 任务默认 inbox。项目请使用 /projects。' : undefined });
+  operation(base, 'post', `创建${tag}`, tag, ref(schema), { created: true, body: collection === 'tasks' ? { oneOf: [input({ ...task, kind: { type: 'string', enum: ['node'] } }, ['title', 'kind']), input({ ...task, kind: { type: 'string', enum: ['todo'], nullable: true }, priority: { type: 'string', enum: ['P0', 'P1', 'P2', 'P3'] }, dueAt: { type: 'integer', minimum: 100000000000, maximum: 8640000000000000 } }, ['title', 'parentId', 'priority', 'dueAt'])] } : input(properties, [collection === 'habits' ? 'name' : 'title']), description: collection === 'tasks' ? 'TODO 必须明确 parentId（顶层为 null）、priority、dueAt（UTC 毫秒）；不得直接创建 done/archived。kind=node 文本节点豁免排期和优先级。未指定状态时，有父节点或文本节点为 todo，顶层 TODO 为 inbox。结束 TODO 使用 /close。' : undefined });
   operation(`${base}/{id}`, 'get', `读取${tag}`, tag, ref(schema), { parameters: [includeDeleted] });
   operation(`${base}/{id}`, 'patch', `修改${tag}的指定字段`, tag, ref(schema), { body: input(properties) });
   operation(`${base}/{id}`, 'delete', `软删除${tag}`, tag, ref('Deletion'), { description: collection === 'habits' ? '保留打卡历史，可恢复。' : '连同后代一起移入回收站，可恢复。' });
   operation(`${base}/{id}/restore`, 'post', `恢复${tag}`, tag, ref(schema), { description: '按应用现有恢复规则恢复原对象与必要层级。' });
 }
+operation('/api/v1/context', 'get', '精简工作空间概览与创建规范', '任务', ref('WorkspaceContext'), { parameters: paging, description: '返回当前账号／权限、全局计数与分页根节点，不返回全部正文。根节点不含已完成和归档项。' });
+operation('/api/v1/tasks/{id}/context', 'get', '任务或项目的路径、正文、子节点、资源和 Workspace 绑定', '任务', ref('TaskContext'), { parameters: paging, description: 'children 带 total/offset/limit，按需展开子树。path 为根到目标的路径。' });
+operation('/api/v1/tasks/{id}/close', 'post', '创建交付文档并原子回填、结束 TODO', '任务', { type: 'object', properties: { task: ref('Task'), document: ref('Task') } }, { body: input({ status: { type: 'string', enum: ['done', 'archived'] }, summary: { type: 'string', minLength: 1, maxLength: 2000 }, document: input({ title: task.title, notes: { type: 'string', minLength: 1, maxLength: 95000 } }, ['title', 'notes']) }, ['status', 'summary', 'document']), description: '必须提供 GET /tasks/{id} 的准确 If-Match（不支持 *）；建议 Idempotency-Key。文档为 TODO 下的文本节点，工单追加摘要和链接。三者原子提交；已结束任务返回 409。done 表示完成，archived 表示结束归档。' });
+const taskList = paths['/api/v1/tasks']!.get as { parameters: object[] };
+taskList.parameters.push(query('parentId', text, '仅直接子节点；空字符串表示顶层'));
+const closeParameters = (paths['/api/v1/tasks/{id}/close']!.post as { parameters: { name: string; required?: boolean }[] }).parameters;
+closeParameters.find(parameter => parameter.name === 'If-Match')!.required = true;
 operation('/api/v1/habits/{id}/check-ins', 'get', '查询习惯每日有效打卡数', '习惯', ref('CheckIn'), { list: true, parameters: [...paging, query('date', { type: 'string', format: 'date' }, '省略时按日期倒序返回已有记录')] });
 operation('/api/v1/habits/{id}/check-ins', 'post', '增加或撤销打卡', '习惯', ref('CheckIn'), { body: input({ date: { type: 'string', format: 'date' }, delta: { type: 'integer', default: 1, minimum: -10000, maximum: 10000 } }, ['date']), description: 'date 是调用方本地日期，必须明确提供；delta 为非零整数，每次不超过目标三倍或 10000，负数撤销有效次数。返回累计数。请用 Idempotency-Key 避免重复打卡。' });
 operation('/api/v1/reviews', 'get', '查询日报与周报', '复盘', ref('Review'), { list: true, parameters: [...paging, query('kind', { type: 'string', enum: ['daily', 'weekly'] })] });
@@ -74,11 +82,26 @@ for (const method of ['put', 'patch']) operation('/api/v1/reviews/{id}', method,
 operation('/api/v1/reviews/{id}/complete', 'post', '完成复盘并保存汇总快照', '复盘', ref('Review'), { body: input({ timeZone: { type: 'string', example: 'Asia/Shanghai', description: '明确指定 IANA 时区，保证任务与专注统计的日期边界与网页一致，包含夏令时处理' } }, ['timeZone']) });
 operation('/api/v1/reviews/{id}', 'delete', '删除复盘正文', '复盘', ref('Deletion'), { description: '复盘没有回收站，此操作删除这份复盘的正文与汇总。任务、习惯和历史备份不受影响。' });
 
+const controlPaths: Record<string, Record<string, unknown>> = { ...workspacePaths, ...workspaceProfilePaths, ...workspaceLaunchPaths, ...agentPaths };
+const executionApiPaths: Record<string, Record<string, unknown>> = {};
+for (const [method, route] of executionRoutes) {
+  const source = route.replace(/:([^/]+)/g, '{$1}'), target = source.replace('/api/', '/api/v1/');
+  const original = structuredClone(controlPaths[source]?.[method]) as Record<string, unknown> | undefined;
+  if (!original) throw new Error(`Missing execution OpenAPI: ${method} ${source}`);
+  if (method !== 'get') {
+    const responses = original.responses as Record<string, { content?: { 'application/json'?: { schema?: { properties?: Record<string, unknown> } } } }>;
+    for (const [status, response] of Object.entries(responses)) {
+      const properties = response.content?.['application/json']?.schema?.properties;
+      if (status.startsWith('2') && properties) properties.change = ref('ExecutionReceipt');
+    }
+  }
+  (executionApiPaths[target] ??= {})[method] = { ...original, operationId: `${method}_${target.replace(/[^a-zA-Z0-9]+/g, '_')}`, security: [{ executionBearer: [] }], description: `${original.description ?? ''} 需要 execute Token；异步写入回执 change.outcome=accepted，须轮询实际状态。禁止用普通 write Token 调用。` };
+}
 export const openapi = {
-  openapi: '3.0.3', info: { title: 'Nexus Agent API', version: '1.0.0', description: '接入流程见 [Agent 使用指南](/api/guide.md)，可直接将指南 URL 提供给 Agent。在设置 → Agent API 中创建 Bearer Token。只读 Token 仅可 GET；读写 Token 可修改当前账号的任务、项目、习惯与复盘。Token 不授予 SSH/tmux、账号管理或其他账号权限。写入持久化后实时同步到网页。时间戳使用 UTC 毫秒；打卡日期和复盘周期使用明确的 YYYY-MM-DD。每账号 240 请求/分钟，请求体最多 64 KiB。' },
-  servers: [{ url: '/' }], security: [{ bearerAuth: [] }], tags: ['任务', '项目', '习惯', '复盘', 'Workspace', 'Agents', 'Agent callbacks', '账号'].map(name => ({ name })), paths: { ...paths, ...workspacePaths, ...workspaceProfilePaths, ...workspaceLaunchPaths, ...agentPaths, ...kubernetesPaths, ...taskRevisionPaths, ...authPaths },
+  openapi: '3.0.3', info: { title: 'Nexus Agent API', version: '1.1.0', description: '接入流程见 [Agent 使用指南](/api/guide.md)，可直接将指南 URL 提供给 Agent。在设置 → Agent API 中创建 Bearer Token。只读 Token 仅可 GET；读写 Token 可修改当前账号的任务、项目、习惯与复盘。execute Token 另可使用受管执行端点；普通 read/write 权限不变，均不授予原始终端、账号管理或其他账号权限。TODO 创建必须明确 parentId、priority 和 dueAt；结束使用 /close 原子保存文档和工单。写入持久化后实时同步到网页。时间戳使用 UTC 毫秒；打卡日期和复盘周期使用明确的 YYYY-MM-DD。每账号 240 请求/分钟，请求体最多 64 KiB。' },
+  servers: [{ url: '/' }], security: [{ bearerAuth: [] }], tags: ['任务', '项目', '习惯', '复盘', 'Workspace', 'Agents', 'Agent callbacks', '账号'].map(name => ({ name })), paths: { ...paths, ...controlPaths, ...executionApiPaths, ...kubernetesPaths, ...taskRevisionPaths, ...authPaths },
   components: {
-    securitySchemes: { ...agentSecuritySchemes, bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'ctx_…' }, browserSession: { type: 'apiKey', in: 'cookie', name: 'cortex_session', description: '浏览器当前登录会话' }, browserAccounts: { type: 'apiKey', in: 'cookie', name: 'nexus_accounts', description: '本浏览器已验证账号的切换凭据，HttpOnly；不作为业务 API 权限' } },
+    securitySchemes: { ...agentSecuritySchemes, bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'ctx_…' }, executionBearer: { type: 'http', scheme: 'bearer', bearerFormat: 'ctx_…', description: '设置 → Agent API 创建「读写与执行」Token；含业务读写及列出的受管执行接口，无工具审批、终端或凭据管理权限' }, browserSession: { type: 'apiKey', in: 'cookie', name: 'cortex_session', description: '浏览器当前登录会话' }, browserAccounts: { type: 'apiKey', in: 'cookie', name: 'nexus_accounts', description: '本浏览器已验证账号的切换凭据，HttpOnly；不作为业务 API 权限' } },
     schemas: {
       ...workspaceSchemas,
       ...workspaceProfileSchemas,
@@ -86,6 +109,12 @@ export const openapi = {
       ...kubernetesSchemas,
       ...taskRevisionSchemas,
       Error: { type: 'object', required: ['error'], properties: { error: text } },
+      TaskSummary: { type: 'object', properties: { id: text, title: text, kind: task.kind, project: { type: 'boolean' }, parentId: task.parentId, status: task.status, priority: task.priority, startAt: timestamp, dueAt: timestamp, url: text } },
+      TaskSummaryPage: { type: 'object', properties: { data: { type: 'array', items: ref('TaskSummary') }, total: { type: 'integer' }, offset: { type: 'integer' }, limit: { type: 'integer' } } },
+      WorkspaceContext: { type: 'object', properties: { account: { type: 'object', properties: { userId: text, permission: { type: 'string', enum: ['read', 'write', 'execute'] } } }, generatedAt: { type: 'number' }, counts: { type: 'object', properties: { tasks: { type: 'integer' }, active: { type: 'integer' }, projects: { type: 'integer' } } }, roots: ref('TaskSummaryPage'), policies: { type: 'object', properties: { todoRequired: { type: 'array', items: text }, timeUnit: text, close: text, executionPermission: text } }, next: { type: 'object', properties: { tasks: text, taskContext: text } } } },
+      TaskContext: { type: 'object', properties: { task: ref('Task'), path: { type: 'array', items: ref('TaskSummary') }, children: ref('TaskSummaryPage'), resources: { type: 'array', items: { type: 'object', properties: { id: text, taskId: text, type: text, target: text, title: text } } }, workspace: { type: 'object', properties: { disabled: { type: 'boolean' }, workspaceId: task.parentId, environmentId: task.parentId, workspaceSource: task.parentId, environmentSource: task.parentId } }, url: text } },
+      ExecutionReceipt: { type: 'object', properties: { operation: text, outcome: { type: 'string', enum: ['accepted', 'preview'] }, resources: { type: 'array', items: { type: 'object', properties: { resource: text, id: text, taskId: text, environmentId: text, state: text, name: text, directory: text, branch: text, requestId: text } } } } },
+      ChangeReceipt: { type: 'object', properties: { operation: text, outcome: { type: 'string', enum: ['applied'] }, changedCount: { type: 'integer' }, changes: { type: 'array', items: { type: 'object', properties: { resource: text, id: text, url: text, action: text, path: { type: 'array', items: { type: 'object' } }, fields: { type: 'object', description: '字段 before/after；超过 240 字符的字符串用 characters 和 sha256 表示' } } } } } },
       Task: entity({ ...task, project: { type: 'boolean' }, updatedAt: { type: 'number' }, completedAt: timestamp, deletedAt: timestamp }),
       Project: entity({ ...project, kind: { type: 'string', enum: ['node'] }, project: { type: 'boolean', enum: [true] }, parentId: { type: 'string', nullable: true }, updatedAt: { type: 'number' }, deletedAt: timestamp }),
       Habit: entity({ ...habit, archivedAt: timestamp, deletedAt: timestamp }),

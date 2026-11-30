@@ -24,7 +24,7 @@ export interface Invite {
   usedBy: string | null;
   revoked: boolean;
 }
-export interface AgentToken { id: string; name: string; permission: 'read' | 'write'; createdAt: number; expiresAt: number }
+export interface AgentToken { id: string; name: string; permission: 'read' | 'write' | 'execute'; createdAt: number; expiresAt: number }
 
 export class ApiError extends Error {
   constructor(
@@ -91,7 +91,7 @@ export const api = {
     return req(`/api/workspaces/${encodeURIComponent(taskId)}/instructions`, { method: 'POST', body: JSON.stringify(value) });
   },
   agentTokens(): Promise<{ data: AgentToken[] }> { return req('/api/tokens'); },
-  createAgentToken(value: { name: string; permission: 'read' | 'write'; expiresInDays: number }): Promise<{ data: AgentToken; token: string }> {
+  createAgentToken(value: { name: string; permission: 'read' | 'write' | 'execute'; expiresInDays: number }): Promise<{ data: AgentToken; token: string }> {
     return req('/api/tokens', { method: 'POST', body: JSON.stringify(value) });
   },
   revokeAgentToken(id: string): Promise<unknown> { return req(`/api/tokens/${encodeURIComponent(id)}`, { method: 'DELETE' }); },

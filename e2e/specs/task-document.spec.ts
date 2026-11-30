@@ -8,7 +8,7 @@ test('reads long Markdown, searches, compares revisions and restores without los
   const headers = { Authorization: `Bearer ${token.token}` };
   const project = await context.request.post('/api/v1/projects', { headers, data: { title: '正文版本项目' } }).then(response => response.json());
   const original = '# 需求说明\n\n原始人工要求。\n\n## 验收标准\n\n保留全部历史版本。';
-  const created = await context.request.post('/api/v1/tasks', { headers, data: { title: '任务正文阅读', parentId: project.data.id, status: 'todo', notes: original } }).then(response => response.json());
+  const created = await context.request.post('/api/v1/tasks', { headers, data: { title: '任务正文阅读', parentId: project.data.id, status: 'todo', priority: 'P1', dueAt: 1796205600000, notes: original } }).then(response => response.json());
   const taskId = created.data.id;
   const initialResponse = await context.request.get(`/api/v1/tasks/${taskId}/description`, { headers });
   expect(initialResponse.status()).toBe(200);

@@ -4,6 +4,8 @@ import type { setupSync } from './sync';
 import type { TaskRevision, RevisionMeta } from './taskRevisions';
 import type { NexusStore } from '../../../packages/crdt/src/store';
 import { RateLimit } from './security';
+import { createHash } from 'node:crypto';
+import { taskUrl } from './taskWorkflow';
 
 export class DescriptionError extends Error {
   constructor(message: string, public status: 400 | 401 | 403 | 404 | 409 | 429 = 400) { super(message); }
@@ -53,7 +55,7 @@ export function setupTaskDescriptions(app: Hono, db: DB, sync: () => Pick<Return
     const auth = c.req.header('Authorization') ?? '';
     const token = /^Bearer ctx_[a-f0-9]{64}$/.test(auth) ? db.findApiToken(auth.slice(7)) : null;
     if (!token || !db.getUser(token.user_id)) throw new DescriptionError('请提供有效的 Bearer Token', 401);
-    if (write && token.permission !== 'write') throw new DescriptionError('该 Token 只有读取权限', 403);
+    if (write && !['write', 'execute'].includes(token.permission)) throw new DescriptionError('该 Token 只有读取权限', 403);
     if (c.req.header('X-Cortex-User') && c.req.header('X-Cortex-User') !== token.user_id) throw new DescriptionError('账号已切换', 409);
     return token.user_id;
   };
@@ -61,7 +63,14 @@ export function setupTaskDescriptions(app: Hono, db: DB, sync: () => Pick<Return
     try {
       const userId = identity(c, api, write);
       if (!limit.allow(userId)) throw new DescriptionError('版本请求过于频繁', 429);
-      return c.json({ data: await operation(c, userId) });
+      const before = api && write ? service.read(userId, c.req.param('taskId')!) : undefined;
+      const data = await operation(c, userId);
+      if (before) {
+        const after = data as TaskRevision;
+        const digest = (notes: string) => ({ characters: notes.length, sha256: createHash('sha256').update(notes).digest('hex') });
+        return c.json({ data, change: { operation: `${c.req.method} ${c.req.path}`, outcome: 'applied', taskId: after.taskId, url: taskUrl(after.taskId), beforeRevisionId: before.id, afterRevisionId: after.id, title: { before: before.title, after: after.title }, notes: { before: digest(before.notes), after: digest(after.notes) } } });
+      }
+      return c.json({ data });
     } catch (error) {
       if (error instanceof DescriptionError) return c.json({ error: error.message }, error.status);
       return c.json({ error: '正文版本操作失败' }, 500);

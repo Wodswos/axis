@@ -15,6 +15,7 @@ import { encodeFrame, decodeFrame } from '../../../packages/crdt/src/framing';
 let child: ChildProcess, dir: string, base: string;
 let cookie: string, otherCookie: string, token: string, readToken: string, otherToken: string, userId: string;
 const sockets: WebSocket[] = [];
+const todo = { parentId: null, priority: 'P1', dueAt: 1796205600000 };
 let diagnostic = '';
 async function start() {
   const require = createRequire(import.meta.url);
@@ -34,7 +35,7 @@ async function value(path: string, method = 'GET', body?: unknown, auth = token)
   const response = await request(path, method, body, auth); expect(response.ok, await response.clone().text()).toBe(true);
   return (await response.json() as { data: any }).data;
 }
-async function createToken(cookieValue: string, permission: 'read' | 'write') {
+async function createToken(cookieValue: string, permission: 'read' | 'write' | 'execute') {
   const response = await request('/api/tokens', 'POST', { name: 'fixture', permission, expiresInDays: 90 }, '', { Cookie: cookieValue });
   expect(response.status).toBe(201); return await response.json() as { token: string; data: { id: string } };
 }
@@ -82,8 +83,8 @@ it('requires account-issued tokens, enforces permissions and origin, protects to
 it('creates project trees, filters descendants, rejects cycles/unknown fields and restores soft-deleted subtrees', async () => {
   const project = await value('/api/v1/projects', 'POST', { title: 'API project' });
   expect(project).toMatchObject({ parentId: null, kind: 'node', project: true });
-  const task = await value('/api/v1/tasks', 'POST', { title: 'Parent', parentId: project.id, priority: 'P1' });
-  const childTask = await value('/api/v1/tasks', 'POST', { title: 'Child', parentId: task.id });
+  const task = await value('/api/v1/tasks', 'POST', { ...todo, title: 'Parent', parentId: project.id, priority: 'P1' });
+  const childTask = await value('/api/v1/tasks', 'POST', { ...todo, title: 'Child', parentId: task.id });
   expect(await value(`/api/v1/tasks?projectId=${project.id}`)).toHaveLength(2);
   expect((await request(`/api/v1/tasks/${task.id}`, 'PATCH', { parentId: childTask.id })).status).toBe(400);
   expect((await request(`/api/v1/projects/${project.id}`, 'PATCH', { parentId: childTask.id })).status).toBe(400);
@@ -91,9 +92,10 @@ it('creates project trees, filters descendants, rejects cycles/unknown fields an
   expect((await request('/api/v1/tasks', 'POST', { title: 'bad', startAt: 200, dueAt: 100 })).status).toBe(400);
   expect(await value('/api/v1/tasks?q=bad')).toHaveLength(0);
   expect((await request(`/api/v1/tasks/${task.id}`, 'PATCH', { notes: 'leaked' }, otherToken)).status).toBe(404);
-  expect((await request('/api/v1/tasks', 'POST', { title: 'bad parent', parentId: project.id }, otherToken)).status).toBe(404);
+  expect((await request('/api/v1/tasks', 'POST', { ...todo, title: 'bad parent', parentId: project.id }, otherToken)).status).toBe(404);
   expect((await request(`/api/v1/tasks?projectId=${project.id}`, 'GET', undefined, otherToken)).status).toBe(404);
-  await value(`/api/v1/tasks/${task.id}`, 'PATCH', { status: 'done', notes: 'completed by Agent' });
+  const current = await request(`/api/v1/tasks/${task.id}`);
+  expect((await request(`/api/v1/tasks/${task.id}/close`, 'POST', { status: 'done', summary: 'completed by Agent', document: { title: '交付', notes: '验证完成' } }, token, { 'If-Match': current.headers.get('etag')! })).status).toBe(200);
   expect(await value(`/api/v1/tasks/${task.id}`)).toMatchObject({ status: 'done', completedAt: expect.any(Number) });
   await value(`/api/v1/projects/${project.id}`, 'DELETE');
   expect((await request(`/api/v1/tasks/${childTask.id}`)).status).toBe(404);
@@ -106,10 +108,10 @@ it('keeps standalone text nodes addressable through the task API after creation 
   expect(text).toMatchObject({ kind: 'node', project: false, parentId: null, status: 'todo', notes: '42' });
   expect(await value(`/api/v1/tasks/${text.id}`)).toMatchObject({ id: text.id, notes: '42' });
   expect((await request(`/api/v1/projects/${text.id}`)).status).toBe(404);
-  const task = await value('/api/v1/tasks', 'POST', { title: 'Convert me', status: 'todo' });
+  const task = await value('/api/v1/tasks', 'POST', { ...todo, title: 'Convert me', status: 'todo' });
   await value(`/api/v1/tasks/${task.id}`, 'PATCH', { kind: 'node', notes: 'leaf content' });
   expect(await value(`/api/v1/tasks/${task.id}`)).toMatchObject({ kind: 'node', project: false, parentId: null, notes: 'leaf content' });
-  await value(`/api/v1/tasks/${task.id}`, 'PATCH', { kind: 'todo' });
+  await value(`/api/v1/tasks/${task.id}`, 'PATCH', { kind: 'todo', priority: 'P1', dueAt: todo.dueAt });
   expect(await value(`/api/v1/tasks/${task.id}`)).toMatchObject({ kind: 'todo', notes: 'leaf content' });
 });
 
@@ -133,7 +135,7 @@ it('prevents repeated creation/check-in via durable idempotency and detects stal
   expect(await value(`/api/v1/habits/${habit.id}/check-ins?date=2026-11-04`)).toMatchObject([{ count: 1 }]);
 });
 it('shares live Yjs state bidirectionally without overwriting unrelated online edits', async () => {
-  const task = await value('/api/v1/tasks', 'POST', { title: 'Before', status: 'todo' });
+  const task = await value('/api/v1/tasks', 'POST', { ...todo, title: 'Before', status: 'todo' });
   const online = await device('tasks');
   await expect.poll(() => (online.doc.getMap('items').get(task.id) as Y.Map<unknown> | undefined)?.get('title')).toBe('Before');
   const item = online.doc.getMap('items').get(task.id) as Y.Map<unknown>;
@@ -210,6 +212,11 @@ it('publishes the canonical Agent guide anonymously and keeps documentation link
     expect(document).not.toContain(token);
     expect(document).not.toContain(cookie);
   }
+  for (const name of ['tasks', 'execution', 'bound-agent', 'feedback', 'habits-reviews']) {
+    const response = await request(`/api/references/${name}.md`, 'GET', undefined, '');
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe(readFileSync(new URL(`../../../docs/skills/nexus-api/references/${name}.md`, import.meta.url), 'utf8'));
+  }
   const html = await request('/api/docs', 'GET', undefined, '').then(response => response.text());
   expect(html).toContain('href="/api/guide.md"');
   expect(html).toContain('href="/api/skill.md"');
@@ -218,15 +225,104 @@ it('publishes the canonical Agent guide anonymously and keeps documentation link
   expect((await request('/api/guide.md/credentials.key', 'GET', undefined, '')).status).toBe(404);
   expect((await request('/api/v1/tasks', 'GET', undefined, '')).status).toBe(401);
 });
+it('requires explicit TODO placement, priority and milliseconds without persisting invalid tasks', async () => {
+  for (const field of ['parentId', 'priority', 'dueAt']) {
+    const body: Record<string, unknown> = { ...todo, title: 'invalid-policy' }; delete body[field];
+    expect((await request('/api/v1/tasks', 'POST', body)).status).toBe(400);
+  }
+  for (const dueAt of [null, 1796205600, -1, 'tomorrow']) expect((await request('/api/v1/tasks', 'POST', { ...todo, dueAt, title: 'invalid-policy' })).status).toBe(400);
+  expect(await value('/api/v1/tasks?q=invalid-policy')).toHaveLength(0);
+  expect((await request('/api/v1/tasks', 'POST', { ...todo, title: 'invalid-policy', status: 'done' })).status).toBe(400);
+});
+it('returns scoped compact context and exact mutation receipts, including cascades and no-ops', async () => {
+  const root = await value('/api/v1/projects', 'POST', { title: '定位项目' });
+  const parent = await value('/api/v1/tasks', 'POST', { kind: 'node', title: '分组', parentId: root.id });
+  const first = await request('/api/v1/tasks', 'POST', { ...todo, parentId: parent.id, title: '同名工作', notes: '正文'.repeat(300) });
+  const created = await first.json() as any;
+  expect(created.change).toMatchObject({ changedCount: 1, outcome: 'applied' });
+  expect(created.change.changes[0].path.map((node: any) => node.title)).toEqual(['定位项目', '分组', '同名工作']);
+  expect(created.change.changes[0].fields.notes.after).toMatchObject({ characters: 600, sha256: expect.any(String) });
+  await value('/api/v1/tasks', 'POST', { ...todo, parentId: parent.id, title: '同名工作' });
+  const overview = await value('/api/v1/context?limit=1');
+  expect(overview.roots.data).toHaveLength(1); expect(overview.roots.total).toBeGreaterThan(1);
+  expect(overview.roots.data[0]).not.toHaveProperty('notes');
+  const context = await value(`/api/v1/tasks/${parent.id}/context?limit=1&offset=1`);
+  expect(context.children).toMatchObject({ total: 2, limit: 1, offset: 1 });
+  expect(context.children.data).toHaveLength(1);
+  expect(await value(`/api/v1/tasks?parentId=${parent.id}`)).toHaveLength(2);
+  expect((await request(`/api/v1/tasks/${parent.id}/context`, 'GET', undefined, otherToken)).status).toBe(404);
+  const patched = await request(`/api/v1/tasks/${created.data.id}`, 'PATCH', { priority: 'P0' }).then(r => r.json()) as any;
+  expect(patched.change.changes[0].fields.priority).toEqual({ before: 'P1', after: 'P0' });
+  const noop = await request(`/api/v1/tasks/${created.data.id}`, 'PATCH', { priority: 'P0' }).then(r => r.json()) as any;
+  expect(noop.change.changedCount).toBe(0);
+  const deleted = await request(`/api/v1/tasks/${parent.id}`, 'DELETE').then(r => r.json()) as any;
+  expect(deleted.change.changedCount).toBe(3);
+});
+it('atomically delivers a document and closes the TODO, rejects stale edits and replays one receipt', async () => {
+  const task = await value('/api/v1/tasks', 'POST', { ...todo, title: '交付任务', notes: '保留原说明' });
+  const path = `/api/v1/tasks/${task.id}`, body = { status: 'done', summary: '完成实现', document: { title: '交付记录', notes: '结果、取舍、验证、遗留事项' } };
+  const old = (await request(path)).headers.get('etag')!;
+  await value(path, 'PATCH', { notes: '用户最新说明' });
+  expect((await request(path, 'PATCH', { status: 'done' })).status).toBe(409);
+  expect((await request(path + '/close', 'POST', body, token, { 'If-Match': old })).status).toBe(412);
+  const headers = { 'If-Match': (await request(path)).headers.get('etag')!, 'Idempotency-Key': 'close-delivery' };
+  expect((await request(path + '/close', 'POST', body, otherToken, headers)).status).toBe(404);
+  expect((await request(path + '/close', 'POST', body, readToken, headers)).status).toBe(403);
+  expect((await request(path + '/close', 'POST', { ...body, document: { title: 'empty', notes: '' } }, token, headers)).status).toBe(400);
+  expect(await value(`/api/v1/tasks?parentId=${task.id}`)).toHaveLength(0);
+  expect((await value(path)).status).not.toBe('done');
+  const response = await request(path + '/close', 'POST', body, token, headers), result = await response.json() as any;
+  expect(response.status).toBe(200);
+  expect(result.data.task).toMatchObject({ status: 'done', completedAt: expect.any(Number) });
+  expect(result.data.document).toMatchObject({ kind: 'node', parentId: task.id });
+  expect(result.data.task.notes).toContain('用户最新说明');
+  expect(result.data.task.notes).toContain(result.data.document.id);
+  expect(result.data.document.notes).toContain(task.id);
+  expect(result.change.changedCount).toBe(2);
+  const replay = await request(path + '/close', 'POST', body, token, headers);
+  expect(replay.headers.get('Idempotency-Replayed')).toBe('true'); expect(await replay.json()).toEqual(result);
+  expect(await value(`/api/v1/tasks?parentId=${task.id}`)).toHaveLength(1);
+});
+it('rolls back the staged delivery document when the TODO backlink cannot fit', async () => {
+  const task = await value('/api/v1/tasks', 'POST', { ...todo, title: 'overflow-delivery' });
+  const path = `/api/v1/tasks/${task.id}`, revision = await value(path + '/description');
+  await value(path + '/description', 'PATCH', { expectedRevisionId: revision.id, notes: 'x'.repeat(99990) });
+  const headers = { 'If-Match': (await request(path)).headers.get('etag')! };
+  const response = await request(path + '/close', 'POST', { status: 'done', summary: 'summary', document: { title: 'document', notes: 'verified result' } }, token, headers);
+  expect(response.status).toBe(400);
+  expect(await value(`/api/v1/tasks?parentId=${task.id}`)).toHaveLength(0);
+  const unchanged = await value(path);
+  expect(unchanged.status).not.toBe('done'); expect(unchanged.notes).toHaveLength(99990);
+});
+it('isolates execute tokens from ordinary tokens, browser controls and other accounts', async () => {
+  const execution = await createToken(cookie, 'execute');
+  const task = await value('/api/v1/tasks', 'POST', { ...todo, title: 'execution-policy' }, execution.token);
+  const path = `/api/v1/workspaces/${task.id}`;
+  expect((await request(path)).status).toBe(403);
+  expect((await request(path, 'GET', undefined, readToken)).status).toBe(403);
+  expect((await request(path, 'GET', undefined, '', { Cookie: cookie })).status).toBe(401);
+  expect((await request(path, 'GET', undefined, execution.token)).status).toBe(200);
+  expect((await request(path, 'GET', undefined, execution.token, { 'X-Cortex-User': 'other' })).status).toBe(409);
+  const otherExecution = await createToken(otherCookie, 'execute');
+  expect((await request(path, 'GET', undefined, otherExecution.token)).status).toBe(404);
+  expect((await request('/api/v1/agent-products', 'GET', undefined, execution.token)).status).toBe(200);
+  expect((await request(`/api/v1/tasks/${task.id}/workspace-launch`, 'POST', {}, token)).status).toBe(403);
+  expect((await request(`/api/v1/tasks/${task.id}/agents`, 'POST', {}, token)).status).toBe(403);
+  expect((await request('/api/v1/agents/unknown/permissions', 'POST', {}, execution.token)).status).toBe(404);
+  expect((await request('/api/agents/unknown/permissions', 'POST', {}, execution.token)).status).toBe(401);
+  expect((await request('/api/servers', 'GET', undefined, execution.token)).status).toBe(401);
+  await request(`/api/tokens/${execution.data.id}`, 'DELETE', undefined, '', { Cookie: cookie });
+  expect((await request(path, 'GET', undefined, execution.token)).status).toBe(401);
+});
 it('persists API writes and idempotency before responding, across immediate server restart', async () => {
   const key = { 'Idempotency-Key': 'survive-restart' };
-  const response = await request('/api/v1/tasks', 'POST', { title: 'durable before reply' }, token, key);
+  const response = await request('/api/v1/tasks', 'POST', { ...todo, title: 'durable before reply' }, token, key);
   expect(response.status, await response.clone().text()).toBe(201);
   const task = (await response.json() as any).data;
   for (const ws of sockets) ws.terminate();
   // Abrupt exit: bypass the normal five-second sync flush and shutdown handler.
   child.kill('SIGKILL'); await new Promise(resolve => child.once('exit', resolve)); await start();
-  expect(await value(`/api/v1/tasks/${task.id}`)).toMatchObject({ title: 'durable before reply' });
-  const retry = await request('/api/v1/tasks', 'POST', { title: 'durable before reply' }, token, key);
+  expect(await value(`/api/v1/tasks/${task.id}`)).toMatchObject({ ...todo, title: 'durable before reply' });
+  const retry = await request('/api/v1/tasks', 'POST', { ...todo, title: 'durable before reply' }, token, key);
   expect(retry.headers.get('Idempotency-Replayed')).toBe('true'); expect((await retry.json() as any).data.id).toBe(task.id);
 });

@@ -34,6 +34,7 @@ import { HostSession, hostSource, installHostScript } from "./host";
 import { CLAUDE_BRIDGE } from "./claudeBridge";
 import { readSuggestions, readQuestions, questionAnswers } from "./interaction";
 import { workAreaScript } from "./workarea";
+import { deliverTask, taskUrl } from "../taskWorkflow";
 
 type Sync = Pick<ReturnType<typeof setupSync>, "withStore">;
 export interface AgentServiceOptions {
@@ -2719,6 +2720,8 @@ export class AgentService {
         this.setState(userId, agent, "idle");
       this.event(userId, id, "report", summary, {
         reportId: report.id,
+        documentId: report.documentId,
+        documentUrl: report.documentUrl,
         roundId: round.id,
         verification,
         remaining,
@@ -2731,43 +2734,24 @@ export class AgentService {
         roundState: "awaiting_review",
       });
     };
-    if (input.writeBack === true)
-      this.sync().withStore(
-        userId,
-        true,
-        (store) => {
-          const task = activeTasks(store.getData().tasks).find(
-            (t) => t.id === agent.taskId,
-          );
-          if (!task) throw new WorkspaceError("任务不存在或已归档", 404);
-          const block = [
-            `<!-- nexus-agent-report:${report.id} -->`,
-            `### Agent 工作记录 · ${agent.name}`,
-            new Date(report.createdAt).toISOString(),
-            "",
-            summary,
-            verification ? `\n验证结果\n${verification}` : "",
-            remaining ? `\n遗留问题\n${remaining}` : "",
-            artifacts.length ? `\n产物\n${artifacts.join("\n")}` : "",
-            `<!-- /nexus-agent-report:${report.id} -->`,
-          ]
-            .filter(Boolean)
-            .join("\n");
-          const notes = `${task.notes || ""}${task.notes ? "\n\n" : ""}${redact(block)}`;
-          if (notes.length > 100000)
-            throw new WorkspaceError(
-              "任务描述已超过 100000 字符，请整理历史记录后提交报告",
-              422,
-            );
-          store.updateTask(task.id, { notes });
-        },
-        commit,
-        { source: "agent", agentId: id, roundId: round.id },
-      );
-    else {
-      this.task(userId, agent.taskId, true);
-      this.db.transaction(commit);
-    }
+    this.sync().withStore(userId, true, store => {
+      const task = activeTasks(store.getData().tasks).find(t => t.id === agent.taskId);
+      if (!task) throw new WorkspaceError("任务不存在或已归档", 404);
+      const notes = ["## 结果", payload.summary, "## 验证", payload.verification || "未执行验证", "## 遗留事项", payload.remaining || "无", "## 产物", ...payload.artifacts].join("\n\n");
+      try {
+        const document = deliverTask(store, task, `交付 · ${agent.name} · 第 ${round.sequence} 轮`, notes, payload.summary.slice(0, 2000));
+        report.documentId = document.id;
+        report.documentUrl = taskUrl(document.id);
+        if (input.writeBack === true) {
+          const current = store.getData().tasks.find(t => t.id === task.id)!;
+          const full = `${current.notes}\n\n### Agent 工作记录 · ${agent.name}\n\n${notes}`;
+          if (full.length > 100000) throw new Error("交付文档或工单正文超过 100000 字符");
+          store.updateTask(task.id, { notes: full });
+        }
+      } catch (error) {
+        throw new WorkspaceError(error instanceof Error ? error.message : "交付文档保存失败", 422);
+      }
+    }, commit, { source: "agent", agentId: id, roundId: round.id });
     return report;
   }
   private async tick() {

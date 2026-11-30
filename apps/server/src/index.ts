@@ -14,6 +14,7 @@ import { setupTmux, sshRun, SESSION_RE } from './tmux';
 import { Connections, parseSshHost, shellQuote, sshCredentialError } from './connections';
 import { hashPassword, verifyPassword, RateLimit, originAllowed, upgradeUrl, type WsIdentity } from './security';
 import { setupRestApi } from './rest';
+import { setupExecutionAccess } from './executionApi';
 import { setupWorkspaces } from './workspaces/routes';
 import { setupWorkspaceProfiles } from './workspaces/profiles';
 import { setupKubernetesConnections } from './workspaces/kubernetesConnections';
@@ -252,14 +253,15 @@ app.post('/api/tmux/:action', async (c) => {
   return c.json({ ok: true });
 });
 const descriptions = setupTaskDescriptions(app, db, () => sync, currentUser);
-// Register versioned document routes before REST's unknown-/api/v1 fallback.
+const executionUser = setupExecutionAccess(app, db, currentUser);
 setupRestApi(app, db, () => sync, currentUser, HERE);
-const workspaceProfiles = setupWorkspaceProfiles(app, db, () => sync, currentUser);
+const workspaceProfiles = setupWorkspaceProfiles(app, db, () => sync, executionUser);
 const kubernetes = setupKubernetesConnections(app, DATA_DIR, currentUser);
-const workspaces = setupWorkspaces(app, db, connections, () => sync, currentUser, kubernetes);
-const agents = setupAgents(app, db, workspaces, () => sync, currentUser, { publicOrigin: process.env.PUBLIC_ORIGIN, readWorkspace: workspaceProfiles.read,
+const workspaces = setupWorkspaces(app, db, connections, () => sync, executionUser, kubernetes);
+const agents = setupAgents(app, db, workspaces, () => sync, executionUser, { publicOrigin: process.env.PUBLIC_ORIGIN, readWorkspace: workspaceProfiles.read,
   readTaskRevision: descriptions.read, updateTaskDescription: descriptions.update });
-const workspaceLaunch = setupWorkspaceLaunch(app, db, workspaces, agents, currentUser, workspaceProfiles.read);
+const workspaceLaunch = setupWorkspaceLaunch(app, db, workspaces, agents, executionUser, workspaceProfiles.read);
+app.all('/api/v1/*', c => c.json({ error: '接口不存在或方法不支持' }, 404));
 app.get('/healthz', (c) => c.json({ ok: true, uptime: process.uptime() }));
 if (existsSync(PUBLIC_DIR)) {
   app.use('/*', serveStatic({ root: relative(process.cwd(), PUBLIC_DIR) || '.' }));

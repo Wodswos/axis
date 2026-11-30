@@ -1,3 +1,4 @@
+import { executionPaths } from '../executionApi';
 import type { Hono, Context } from 'hono';
 import {
   resolveWorkspace,
@@ -77,7 +78,7 @@ export function setupWorkspaces(
   app.get('/api/servers/:id/paths', handle((c,u)=>service.hostHints(u,c.req.param('id')!,c.req.query('path'))));
   app.get('/api/servers/:id/repository', handle((c,u)=>service.hostHints(u,c.req.param('id')!,c.req.query('path'),true)));
   app.get('/api/workspace-environments', handle((_context, userId) => service.list(userId)));
-  app.post('/api/workspaces/:id/preview', handle(async (context, userId) => service.preview(userId, context.req.param('id')!, await body(context))));
+  app.on('POST', executionPaths('post', '/api/workspaces/:id/preview'), handle(async (context, userId) => service.preview(userId, context.req.param('id')!, await body(context))));
   app.post('/api/workspaces/:id/capabilities', handle(async (context, userId) => {
     const value = await body(context);
     return service.capabilities(userId, context.req.param('id')!, value.config as WorkspaceConfig | undefined);
@@ -94,8 +95,7 @@ export function setupWorkspaces(
     const value = await body(context);
     return service.deleteData(userId, context.req.param('id')!, value.confirm === true, value.force === true);
   }));
-  app.get(
-    '/api/workspaces/:id',
+  app.on('GET', executionPaths('get', '/api/workspaces/:id'),
     handle((context, userId) => {
       const id = context.req.param('id')!;
       const workspace = readTask(userId, id);
@@ -148,8 +148,7 @@ export function setupWorkspaces(
       });
     }),
   );
-  app.get(
-    '/api/workspace-environments/:id',
+  app.on('GET', executionPaths('get', '/api/workspace-environments/:id'),
     handle((context, userId) =>
       service.environment(userId, context.req.param('id')!),
     ),

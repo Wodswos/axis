@@ -6,7 +6,7 @@ COPY pnpm-workspace.yaml pnpm-lock.yaml package.json tsconfig.base.json ./
 COPY packages ./packages
 COPY apps/web ./apps/web
 COPY apps/server ./apps/server
-COPY docs/skills/nexus-api/SKILL.md ./docs/skills/nexus-api/SKILL.md
+COPY docs/skills/nexus-api ./docs/skills/nexus-api
 RUN pnpm install --frozen-lockfile
 RUN pnpm --filter @nexus/web build
 RUN pnpm --filter @nexus/server build
