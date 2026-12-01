@@ -7,6 +7,7 @@ import { validateHabitOrder } from './habitOrder';
 import { validateNodeWorkspace } from './executionWorkspace';
 import { validateWorkspaceProfile } from './workspaceProfiles';
 import { validateTaskReminders } from './notifications';
+import { normalizePriority } from './quadrant';
 
 const collections = ['tasks', 'events', 'links', 'sessions', 'habits', 'habitLogs', 'tags', 'reviews'] as const;
 const numeric = new Set(['order', 'createdAt', 'updatedAt', 'startAt', 'dueAt', 'completedAt', 'deletedAt', 'archivedAt', 'estimateMin', 'start', 'end', 'startedAt', 'endedAt', 'plannedMin', 'actualMin', 'distractions', 'count', 'targetPerDay']);
@@ -14,7 +15,7 @@ const strings = new Set(['id', 'title', 'notes', 'ownerId', 'name', 'date', 'tas
 const nullable = new Set<string>(['parentId', 'taskId', 'linkedTaskTemplateId', 'startAt', 'dueAt', 'completedAt', 'deletedAt', 'archivedAt', 'priority', 'kind', 'facts', 'deleteBatchId', ...MIND_APPEARANCE_FIELDS]);
 const nonnegative = new Set(['estimateMin', 'plannedMin', 'actualMin', 'distractions', 'count', 'targetPerDay']);
 const enums: Record<string, readonly string[]> = {
-  status: ['inbox', 'todo', 'doing', 'done', 'archived'], priority: ['P0', 'P1', 'P2', 'P3'],
+  status: ['inbox', 'todo', 'doing', 'done', 'archived'],
   mode: ['focus', 'short-break', 'long-break'], type: ['url', 'obsidian', 'yuque', 'agent', 'tmux', 'github-pr', 'dsh'],
 };
 function record(value: unknown): value is Record<string, unknown> { return !!value && typeof value === 'object' && !Array.isArray(value); }
@@ -55,6 +56,7 @@ export function validateAxisData(value: unknown): Partial<AxisData> {
         if (nonnegative.has(field)) check(typeof fieldValue === 'number' && fieldValue >= 0, `${name}.${field}`);
         if (strings.has(field)) check(typeof fieldValue === 'string', `${name}.${field}`);
         if (enums[field]) check(typeof fieldValue === 'string' && enums[field]!.includes(fieldValue), `${name}.${field}`);
+        if (field === 'priority') check(normalizePriority(fieldValue) !== undefined, `${name}.priority`);
         if (['important', 'urgent', 'completed', 'project', 'pinned'].includes(field)) check(typeof fieldValue === 'boolean', `${name}.${field}`);
         if (field === 'tags' || field === 'cancelledUnits') check(stringsOnly(fieldValue), `${name}.${field}`);
       }

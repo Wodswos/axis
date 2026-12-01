@@ -7,6 +7,7 @@ import { useAxis, useAxisData } from '@axis/crdt';
 import { useUI } from '@/state/ui';
 import { TASK_VIEWS } from '@/features/tasks/viewOptions';
 import { taskCurrentViewHref, taskSavedViewHref, taskViewHref } from '@/features/tasks/taskNavigation';
+import { PRIORITY_VAR } from './components';
 import { commitTaskTextDrafts } from './useTaskTextDraft';
 
 const TIME_OPTIONS: { label: string; apply: (now: Date) => number | null }[] = [
@@ -65,7 +66,7 @@ export function TaskMenu() {
   };
   const openSub = (which: 'time' | 'priority' | 'views', el: HTMLElement) => {
     cancelCloseSub();
-    const SW = which === 'views' ? 224 : 176, SH = Math.min(which === 'views' ? 440 : 240, window.innerHeight - 16);
+    const SW = which === 'views' ? 224 : 176, SH = Math.min(which === 'views' || which === 'priority' ? 440 : 240, window.innerHeight - 16);
     const r = el.getBoundingClientRect();
     // 锚定主面板边缘(而非条目边缘),与面板齐平无缝隙;右侧优先,放不下翻左侧
     const panel = el.closest('.glass-raised')?.getBoundingClientRect();
@@ -288,7 +289,7 @@ export function TaskMenu() {
             <div className="flex flex-col">
               {PRIORITY_ORDER.map((p) => (
                 <MenuItem disabled={busy} key={p} onSelect={() => { void persistAction(() => { store.setTaskBatch(ids, { priority: p }); }); }}>
-                  {PRIORITY_META[p].label}
+                  <span className="h-3 w-3 shrink-0 rounded-[var(--radius-xs)]" style={{ background: PRIORITY_VAR[p] }} />{PRIORITY_META[p].label}
                 </MenuItem>
               ))}
             </div>

@@ -50,8 +50,8 @@ export function QuickCapture() {
       dueAt: p.dueAt ?? null,
       estimateMin: p.estimateMin,
       priority: p.priority ?? null,
-      important: p.priority === 'P0' || p.priority === 'P1',
-      urgent: p.priority === 'P0' || p.priority === 'P2',
+      important: false,
+      urgent: false,
       tags: tagIds,
     });
     setText('');
@@ -87,7 +87,7 @@ export function QuickCapture() {
               void submit();
             }
           }}
-          placeholder="想到什么写什么… #标签  !P0  ~45m  @明天 @9:30"
+          placeholder="想到什么写什么… #标签  !10  ~45m  @明天 @9:30"
           className="h-12 w-full rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface)] px-4 text-base outline-none transition-colors focus:border-[color-mix(in_srgb,var(--accent-from)_60%,transparent)] focus:ring-2 focus:ring-[var(--ring)]/25"
         />
         <div className="mt-3 flex min-h-6 flex-wrap items-center gap-1.5 text-xs text-muted">
@@ -98,7 +98,7 @@ export function QuickCapture() {
             </Badge>
           )}
           {parsed.priority && (
-            <Badge variant={parsed.priority === 'P0' ? 'danger' : 'warning'}>
+            <Badge style={{ background: `var(--priority-${parsed.priority})`, color: `var(--priority-${parsed.priority}-text)` }}>
               <AlertTriangle className="h-3 w-3" />
               {parsed.priority}
             </Badge>

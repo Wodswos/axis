@@ -1,33 +1,39 @@
-import { Task, Priority } from './types';
+import { Task, Priority, LegacyPriority } from './types';
 import { activeTasks, buildChildrenMap, isStructural, sortSiblings } from './tree';
 
 export type QuadrantKey = 'do' | 'plan' | 'delegate' | 'eliminate';
 
-/** 优先级 P0~P3 = 四象限(重要×紧急)的显式编码;两者互为同一事实 */
-export const PRIORITY_META: Record<Priority, { label: string; important: boolean; urgent: boolean }> = {
-  P0: { label: 'P0 · 重要且紧急', important: true, urgent: true },
-  P1: { label: 'P1 · 重要', important: true, urgent: false },
-  P2: { label: 'P2 · 紧急', important: false, urgent: true },
-  P3: { label: 'P3 · 普通', important: false, urgent: false },
-};
-
-export const PRIORITY_ORDER: Priority[] = ['P0', 'P1', 'P2', 'P3'];
+export const PRIORITY_ORDER: Priority[] = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1];
+export const LEGACY_PRIORITY: Record<LegacyPriority, Priority> = { P0: 10, P1: 7, P2: 4, P3: 1 };
+export function isPriority(value: unknown): value is Priority {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 10;
+}
+export function isLegacyPriority(value: unknown): value is LegacyPriority {
+  return typeof value === 'string' && Object.hasOwn(LEGACY_PRIORITY, value);
+}
+export function normalizePriority(value: unknown): Priority | undefined {
+  return isPriority(value) ? value : isLegacyPriority(value) ? LEGACY_PRIORITY[value] : undefined;
+}
+export const PRIORITY_META = Object.fromEntries(PRIORITY_ORDER.map(value => [value, {
+  label: `${value} 级${value === 10 ? ' · 最高' : value === 1 ? ' · 最低' : ''}`,
+}])) as Record<Priority, { label: string }>;
 
 /** 任务的显式优先级;缺省时回退到 important/urgent 推导,保证新老数据一致 */
 export function priorityOf(task: Task): Priority {
-  if (task.priority) return task.priority;
-  if (task.important && task.urgent) return 'P0';
-  if (task.important) return 'P1';
-  if (task.urgent) return 'P2';
-  return 'P3';
+  const explicit = normalizePriority(task.priority);
+  if (explicit !== undefined) return explicit;
+  if (task.important && task.urgent) return 10;
+  if (task.important) return 7;
+  if (task.urgent) return 4;
+  return 1;
 }
 
-/** An implicit ordinary priority still needs a deliberate choice, including P3. */
+/** An implicit priority still needs a deliberate choice, including level 1. */
 export function needsPriorityReview(task: Task): boolean {
   return !isStructural(task) && task.priority == null && !task.important && !task.urgent;
 }
 
-/** Unfinished tasks come first, then P0–P3, deadline and manual order. */
+/** Unfinished tasks come first, then 10–1, deadline and manual order. */
 export function compareTaskPriority(a: Task, b: Task): number {
   return Number(a.status === 'done') - Number(b.status === 'done')
     || PRIORITY_ORDER.indexOf(priorityOf(a)) - PRIORITY_ORDER.indexOf(priorityOf(b))
@@ -44,7 +50,7 @@ export function prioritySortedChildren(tasks: Task[]): Map<string | null, Task[]
     for (const child of children.get(traversal[index]!.id) ?? []) traversal.push(child);
   }
   for (const task of traversal.reverse()) {
-    let value = isStructural(task) ? 4 : task.status === 'done' ? 4 : PRIORITY_ORDER.indexOf(priorityOf(task));
+    let value = isStructural(task) || task.status === 'done' ? PRIORITY_ORDER.length : PRIORITY_ORDER.indexOf(priorityOf(task));
     for (const child of children.get(task.id) ?? []) value = Math.min(value, ranks.get(child.id)!);
     ranks.set(task.id, value);
   }
@@ -52,18 +58,17 @@ export function prioritySortedChildren(tasks: Task[]): Map<string | null, Task[]
   return children;
 }
 
-/** 优先级 → 重要/紧急(写数据时同时落两处,四象限与优先级不会漂移) */
-export function quadrantFields(p: Priority): { important: boolean; urgent: boolean } {
-  const m = PRIORITY_META[p];
-  return { important: m.important, urgent: m.urgent };
+/** Only legacy writes encode a quadrant. Numeric priority is independent. */
+export function quadrantFields(p: Priority | LegacyPriority): Partial<Pick<Task, 'important' | 'urgent'>> {
+  return isLegacyPriority(p) ? { important: p === 'P0' || p === 'P1', urgent: p === 'P0' || p === 'P2' } : {};
 }
 
 /** 四象限 → 优先级(矩阵拖拽等按象限改任务时使用) */
 export function quadrantToPriority(q: QuadrantKey): Priority {
-  if (q === 'do') return 'P0';
-  if (q === 'plan') return 'P1';
-  if (q === 'delegate') return 'P2';
-  return 'P3';
+  if (q === 'do') return 10;
+  if (q === 'plan') return 7;
+  if (q === 'delegate') return 4;
+  return 1;
 }
 
 export const QUADRANTS: {

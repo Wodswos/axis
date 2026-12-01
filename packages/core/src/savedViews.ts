@@ -1,8 +1,9 @@
+import { isLegacyPriority, LEGACY_PRIORITY } from './quadrant';
 import { calendarDaysBetween, dayKeyOf } from './time';
 import { WORK_FOCUS, type WorkFocus } from './work';
 
 export const TASK_FILTER_STATUSES = ['all', 'unfinished', 'todo', 'doing', 'done'] as const;
-export const TASK_FILTER_PRIORITIES = ['all', 'high', 'unreviewed', 'P0', 'P1', 'P2', 'P3'] as const;
+export const TASK_FILTER_PRIORITIES = ['all', 'high', 'unreviewed', '10', '9', '8', '7', '6', '5', '4', '3', '2', '1'] as const;
 export const TASK_SORTS = ['manual', 'priority'] as const;
 
 export const TASK_VIEW_KEYS = ['list', 'mindmap', 'matrix', 'gantt', 'timeline'] as const;
@@ -19,7 +20,7 @@ export interface SavedTaskView {
   to?: string;
   work?: WorkFocus;
   taskStatus?: typeof TASK_FILTER_STATUSES[number];
-  taskPriority?: typeof TASK_FILTER_PRIORITIES[number];
+  taskPriority?: typeof TASK_FILTER_PRIORITIES[number] | import('./types').LegacyPriority;
   taskSort?: typeof TASK_SORTS[number];
   taskTag?: string;
 }
@@ -46,7 +47,7 @@ export function isSavedTaskView(value: unknown): value is SavedTaskView {
   if (item.projectId != null && (typeof item.projectId !== 'string' || !idPattern.test(item.projectId))) return false;
   if (item.work != null && !WORK_FOCUS.includes(item.work as WorkFocus)) return false;
   if (item.taskStatus != null && !TASK_FILTER_STATUSES.includes(item.taskStatus as SavedTaskView['taskStatus'] & string)) return false;
-  if (item.taskPriority != null && !TASK_FILTER_PRIORITIES.includes(item.taskPriority as SavedTaskView['taskPriority'] & string)) return false;
+  if (item.taskPriority != null && !isLegacyPriority(item.taskPriority) && !TASK_FILTER_PRIORITIES.includes(item.taskPriority as typeof TASK_FILTER_PRIORITIES[number])) return false;
   if (item.taskSort != null && !TASK_SORTS.includes(item.taskSort as SavedTaskView['taskSort'] & string)) return false;
   if (item.taskTag != null && (typeof item.taskTag !== 'string' || !idPattern.test(item.taskTag))) return false;
   if (item.scope === 'custom') {
@@ -65,7 +66,7 @@ export function savedViewHref(view: SavedTaskView): string {
   if (view.projectId) params.set('project', view.projectId);
   if (view.scope === 'custom') { params.set('from', view.from!); params.set('to', view.to!); }
   for (const key of ['work', 'taskStatus', 'taskPriority', 'taskTag', 'taskSort'] as const) {
-    if (view[key] && view[key] !== 'all') params.set(key, view[key]);
+    if (view[key] && view[key] !== 'all') params.set(key, key === 'taskPriority' && isLegacyPriority(view[key]) ? String(LEGACY_PRIORITY[view[key]]) : view[key]);
   }
   return `/tasks?${params}`;
 }

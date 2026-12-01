@@ -9,7 +9,7 @@ import { isStructural, type MindFont, type Task } from '@axis/core';
 import { useAxis } from '@axis/crdt';
 import { cn } from '@axis/ui';
 import { useUI } from '@/state/ui';
-import { PriorityDot, TaskCheckbox } from '@/shared/components';
+import { PriorityDot, TaskCheckbox, taskPrioritySurface, taskPriorityColor } from '@/shared/components';
 import { mindColor, titleAppearance } from './appearance';
 import { mindMetrics, VIRTUAL_ROOT_ID, type BranchSide, type MindMetrics } from './layout';
 
@@ -55,7 +55,7 @@ export const TaskNode = memo(function TaskNode({ data, selected }: NodeProps<Nod
     if (input) { input.style.height = '0px'; input.style.height = `${input.scrollHeight}px`; }
   }, [draft, editing, liveMetrics.width, titleStyle.fontSize, titleStyle.fontFamily]);
   const finish = (title = draft) => { if (!finished.current) { finished.current = true; onCommit?.(title); } };
-  const background = mindColor(task.mindBackground, true) ?? (root ? 'var(--mind-root)' : 'var(--bg-canvas)');
+  const background = done ? 'var(--task-completed-surface)' : mindColor(task.mindBackground, true) ?? (!structural ? taskPrioritySurface(task) : root ? 'var(--mind-root)' : 'var(--bg-canvas)');
   return (
     <div
       data-mind-kind={root ? 'root' : depth === 1 ? 'main' : structural ? 'group' : 'task'}
@@ -65,9 +65,9 @@ export const TaskNode = memo(function TaskNode({ data, selected }: NodeProps<Nod
       className={cn('group mind-node relative', selected && 'mind-node-selected', done && 'mind-node-done')}
       style={{
         width: liveMetrics.width, padding: `${liveMetrics.padY}px ${liveMetrics.padX}px`, background,
-        borderColor: root ? 'var(--mind-root)' : 'var(--border-default)',
-        color: root && !task.mindBackground ? 'var(--mind-root-text)' : 'var(--foreground)',
-        opacity: data.muted && !selected ? 0.3 : done ? 0.65 : 1,
+        borderColor: root && structural ? 'var(--mind-root)' : 'var(--border-default)',
+        color: done ? 'var(--task-completed-text)' : root && structural && !task.mindBackground ? 'var(--mind-root-text)' : 'var(--foreground)',
+        opacity: data.muted && !selected ? 0.3 : 1,
         outline: dropHint ? `2px ${dropHint === 'child' ? 'dashed' : 'solid'} var(--accent-solid)` : undefined,
         outlineOffset: dropHint ? 5 : undefined,
       }}
@@ -82,7 +82,6 @@ export const TaskNode = memo(function TaskNode({ data, selected }: NodeProps<Nod
         className={cn('nodrag nopan absolute -bottom-2 z-10 grid h-5 w-5 place-items-center rounded-full border border-[var(--border-strong)] bg-[var(--background)] text-muted shadow-sm hover:text-foreground focus-visible:opacity-100', side === 'left' && !root ? '-left-2' : '-right-2', !collapsed && 'opacity-0 group-hover:opacity-100')}
       >{collapsed ? <ChevronRight size={12} /> : <ChevronDown size={12} />}</button>}
       {dropHint && <span className="pointer-events-none absolute -top-7 left-0 z-20 whitespace-nowrap rounded-[var(--radius-sm)] bg-[var(--accent-solid)] px-2 py-1 text-micro text-inverse">{virtual ? '升为根任务' : dropHint === 'child' ? '挂到它下面' : dropHint === 'before' ? '插到它前面' : '插到它后面'}</span>}
-      {!structural && <PriorityDot task={task} className="absolute right-2 top-2" />}
       <div className="flex items-start gap-2">
         {!structural && <span className="nodrag nopan mt-0.5 shrink-0" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => event.stopPropagation()}><TaskCheckbox done={task.status === 'done'} onChange={() => store.toggleTaskDone(task.id)} className="!h-4 !w-4" /></span>}
         {editing ? <textarea
@@ -96,15 +95,16 @@ export const TaskNode = memo(function TaskNode({ data, selected }: NodeProps<Nod
             if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); finish(); onRefocus?.(); }
             else if (event.key === 'Escape') { event.preventDefault(); finish(task.title); onRefocus?.(); }
           }}
-        /> : <span data-mind-title className={cn('min-w-0 flex-1 whitespace-pre-wrap [overflow-wrap:anywhere]', done && 'line-through')} style={titleStyle}><TaskTitle title={task.title} /></span>}
+        /> : <span data-mind-title className={cn('min-w-0 flex-1 whitespace-pre-wrap [overflow-wrap:anywhere]', done && 'line-through')} style={{ ...titleStyle, ...(done ? { color: 'var(--task-completed-text)' } : {}) }}><TaskTitle title={task.title} /></span>}
+        {!structural && <PriorityDot task={task} />}
       </div>
-      {footer && <div className={cn('mt-1.5 flex min-h-3.5 items-center gap-2 text-micro leading-[var(--leading-micro)]', !structural && 'pl-6')} style={{ color: root && !task.mindBackground ? 'var(--mind-root-muted)' : 'var(--text-muted)' }}>
+      {footer && <div className={cn('mt-1.5 flex min-h-3.5 items-center gap-2 text-micro leading-[var(--leading-micro)]', !structural && 'pl-6')} style={{ color: root && structural && !task.mindBackground ? 'var(--mind-root-muted)' : 'var(--text-muted)' }}>
         {progress.total > 0 && <span className="shrink-0 tabular-nums">{progress.done}/{progress.total} 完成</span>}
         {data.signalLabel && <span className="min-w-0 truncate" style={{ color: data.attention ? 'var(--mind-warning)' : undefined }}>{data.signalLabel}</span>}
       </div>}
       {activity && <div className="mt-1.5 flex"><TaskAgentBadge taskId={task.id} /></div>}
-      {root && progress.total > 0 && <div className="mind-node-progress" role="progressbar" aria-label="节点完成进度" aria-valuemin={0} aria-valuemax={progress.total} aria-valuenow={progress.done}>
-        <span style={{ width: `${100 * progress.done / progress.total}%` }} />
+      {root && progress.total > 0 && <div className="mind-node-progress" style={{ background: structural ? undefined : 'var(--bg-muted)' }} role="progressbar" aria-label="节点完成进度" aria-valuemin={0} aria-valuemax={progress.total} aria-valuenow={progress.done}>
+        <span style={{ width: `${100 * progress.done / progress.total}%`, background: structural ? undefined : taskPriorityColor(task) }} />
       </div>}
     </div>
   );

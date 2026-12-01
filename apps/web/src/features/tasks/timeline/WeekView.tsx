@@ -17,7 +17,7 @@ import {
 } from '@axis/core';
 import { useTaskViewData } from '../useTaskViewData';
 import { useUI } from '@/state/ui';
-import { EVENT_KIND_STYLE } from '@/shared/components';
+import { EVENT_KIND_STYLE, taskPriorityColor, taskPrioritySurface, PriorityDot } from '@/shared/components';
 
 const PX_PER_HOUR = 44;
 
@@ -153,7 +153,7 @@ export function WeekView({
                 })}
                 {(dueByDay.get(dayKeyOf(d)) ?? []).map((t) => {
                   const m = ((t.dueAt ?? t.startAt)! - dayStart) / 60000;
-                  const color = t.status === 'done' ? 'var(--muted-foreground)' : 'var(--danger)';
+                  const color = taskPriorityColor(t);
                   if (m < 0 || m >= 1440) return null;
                   return (
                     <TaskTitleButton taskTitle={t.title}
@@ -163,16 +163,16 @@ export function WeekView({
                       data-focused={t.id === data.focusedTaskId || undefined}
                       onClick={() => ui.selectTask(t.id)}
                     onContextMenu={event => { event.preventDefault(); event.stopPropagation(); ui.openTaskMenu(t.id, event.clientX, event.clientY); }}
-                      className={cn('absolute inset-x-0.5 z-[5] flex items-center gap-1 overflow-hidden rounded border border-dashed px-1 text-left data-[focused]:ring-2 data-[focused]:ring-[var(--accent-solid)]', t.status === 'done' && 'text-muted opacity-60 line-through')}
+                      className={cn('absolute inset-x-0.5 z-[5] flex items-center gap-1 overflow-hidden rounded border border-dashed px-1 text-left data-[focused]:ring-2 data-[focused]:ring-[var(--accent-solid)]', t.status === 'done' && 'text-[var(--task-completed-text)] line-through')}
                       style={{
                         top: (m / 60) * PX_PER_HOUR - 8,
                         height: 16,
                         borderColor: `color-mix(in srgb, ${color} 55%, transparent)`,
-                        background: `color-mix(in srgb, ${color} 8%, transparent)`,
+                        background: taskPrioritySurface(t),
                       }}
                       title={`${t.dueAt != null ? '截止' : '开始'}:${fmtHM((t.dueAt ?? t.startAt)!)} · ${t.title || 'Untitled'}`}
                     >
-                      <Clock className="h-2.5 w-2.5 shrink-0" style={{ color }} />
+                      <PriorityDot task={t} className="!h-4 !min-w-4 !px-0.5" />
                       <span className="min-w-0 flex-1 truncate text-[9px] font-medium"><TaskTitle title={t.title} /></span>
                       <TaskAgentBadge taskId={t.id} compact passive />
                     </TaskTitleButton>

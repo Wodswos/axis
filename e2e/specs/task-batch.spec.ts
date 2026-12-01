@@ -88,14 +88,14 @@ test('lasso keeps only individual selection markers and selected-node context pr
   await expect(page.locator('body')).toHaveAttribute('data-context-prevented', 'true');
   await expect(page.getByLabel('任务菜单', { exact: true })).toContainText('已选 2 项');
   await page.getByRole('button', { name: '优先级', exact: true }).hover();
-  await page.getByRole('button', { name: 'P1 · 重要', exact: true }).click();
+  await page.getByRole('button', { name: '7 级', exact: true }).click();
   await page.getByRole('button', { name: '撤销 (⌘Z)', exact: true }).click();
   let tasks = await exported(page);
   expect(tasks.find(task => task.id === 'alpha').priority).toBe('P3');
   expect(tasks.find(task => task.id === 'beta').priority).toBe('P2');
   await page.getByRole('button', { name: '重做 (⌘⇧Z)', exact: true }).click();
   tasks = await exported(page);
-  for (const id of ['alpha', 'beta']) expect(tasks.find(task => task.id === id)).toMatchObject({ priority: 'P1', important: true, urgent: false });
+  for (const id of ['alpha', 'beta']) expect(tasks.find(task => task.id === id)).toMatchObject({ priority: 7, important: false, urgent: false });
   expect(tasks.find(task => task.id === 'other')).toMatchObject({ priority: 'P0', dueAt: stamp('2026-11-10', '12:00') });
 });
 
@@ -181,16 +181,16 @@ test('right-click outside a list selection only affects that task; list toolbar 
   await expect(toolbar(page)).toContainText('已选 2 项');
   await expect(toolbar(page).getByRole('button', { name: '批量设置时间', exact: true })).toBeVisible();
   await toolbar(page).getByRole('button', { name: '批量设置优先级', exact: true }).click();
-  await editor(page).getByRole('button', { name: 'P1 · 重要', exact: true }).click();
+  await editor(page).getByRole('button', { name: '7 级', exact: true }).click();
   await editor(page).getByRole('button', { name: '应用到 2 项', exact: true }).click();
   await page.getByRole('dialog', { name: '批量设置完成', exact: true }).getByRole('button', { name: '关闭', exact: true }).click();
   await row('other').click({ button: 'right' });
   await expect(page.locator('[data-task-menu] div[aria-label="任务菜单"]')).not.toContainText('已选 2 项');
   await page.getByRole('button', { name: '优先级', exact: true }).hover();
-  await page.getByRole('button', { name: 'P2 · 紧急', exact: true }).click();
+  await page.getByRole('button', { name: '4 级', exact: true }).click();
   const tasks = await exported(page);
-  for (const id of ['alpha', 'beta']) expect(tasks.find(task => task.id === id).priority).toBe('P1');
-  expect(tasks.find(task => task.id === 'other').priority).toBe('P2');
+  for (const id of ['alpha', 'beta']) expect(tasks.find(task => task.id === id).priority).toBe(7);
+  expect(tasks.find(task => task.id === 'other').priority).toBe(4);
 });
 
 test('mixed structure selection skips the root and date conflicts block the entire apply', async ({ page }) => {

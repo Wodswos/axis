@@ -40,7 +40,6 @@ import {
   gapTooSmall,
   endOfDay,
   addDays,
-  PRIORITY_ORDER,
   isStructural,
   isProject,
   descendantsOf,
@@ -54,6 +53,7 @@ import {
   TaskCheckbox,
   DueBadge,
   PriorityDot,
+  taskPrioritySurface,
   SubtreeProgress,
   TagChip,
   StatusBadge,
@@ -770,11 +770,10 @@ function TaskRow({
       if (node) return; // 结构节点无完成态(store 层也会拦,这里直接不吃按键)
       e.preventDefault();
       store.toggleTaskDone(task.id);
-    } else if (['1', '2', '3', '4'].includes(e.key)) {
+    } else if (/^[0-9]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) {
       if (node) return; // 结构节点无优先级
-      // P0/P1/P2/P3(= 重要×紧急 四个象限)
-      const idx = ['1', '2', '3', '4'].indexOf(e.key);
-      store.setTaskPriority(task.id, PRIORITY_ORDER[idx]);
+      // Number keys set 1–9; 0 selects the highest level, 10.
+      store.setTaskPriority(task.id, (Number(e.key) || 10) as import('@axis/core').Priority);
     } else if (e.key.toLowerCase() === 't') {
       if (node) return; // 结构节点不排期
       store.updateTask(task.id, { startAt: startOfDay(new Date()).getTime(), dueAt: endOfDay(new Date()).getTime() - 60000 });
@@ -804,15 +803,16 @@ function TaskRow({
         if (!selected) onSelect(task.id, e);
         openMenu(e.clientX, e.clientY);
       }}
-      style={{ marginLeft: depth * TASK_INDENT }}
+      data-selected={selected && !pickAttach}
+      style={{ marginLeft: depth * TASK_INDENT, '--task-surface': node ? 'transparent' : taskPrioritySurface(task) } as React.CSSProperties}
       className={cn(
-        'task-row group relative flex cursor-default items-center gap-1.5 px-1 py-0.5 transition-colors',
+        'task-row task-priority-surface group relative flex cursor-default items-center gap-1.5 px-1 py-0.5 transition-colors',
         'hover:bg-[var(--surface)] focus-within:bg-[var(--surface)]',
         selected && !pickAttach && 'bg-[var(--selection)]',
         pickAttach && 'cursor-copy hover:ring-2 hover:ring-[var(--accent-from)]',
         inDraggedBranch && 'opacity-35',
         (dropHint?.groupedRoot || dropHint?.placement === 'inside') && 'bg-[var(--selection)] ring-1 ring-inset ring-[var(--accent-solid)]',
-        !node && task.status === 'done' && 'text-muted',
+        !node && task.status === 'done' && 'text-[var(--task-completed-text)]',
       )}
     >
       {dropHint && !dropHint.groupedRoot && dropHint.placement !== 'inside' && (

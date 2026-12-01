@@ -5,7 +5,7 @@ import { useSearchParams } from 'react-router';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { Button, Input } from '@axis/ui';
-import { startOfDay, isProject, newOrder, type Priority } from '@axis/core';
+import { normalizePriority, PRIORITY_ORDER, PRIORITY_META, startOfDay, isProject, newOrder, type Priority } from '@axis/core';
 import { useAxis, useAxisData } from '@axis/crdt';
 import { isComposing } from '@/shared/ime';
 
@@ -30,7 +30,7 @@ export function CalendarTaskDraft({
     return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}T${String(value.getHours()).padStart(2, '0')}:${String(value.getMinutes()).padStart(2, '0')}`;
   });
   const [projectId, setProjectId] = useState(() => params.get('project') ?? '');
-  const [priority, setPriority] = useState<Priority>(() => workspaceTaskDefaults(params).priority ?? 'P3');
+  const [priority, setPriority] = useState<Priority>(() => normalizePriority(workspaceTaskDefaults(params).priority) ?? 1);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const confirmed = useRef(false);
@@ -76,8 +76,8 @@ export function CalendarTaskDraft({
           startAt: startOfDay(dueAt).getTime(),
           dueAt,
           priority,
-          important: priority === 'P0' || priority === 'P1',
-          urgent: priority === 'P0' || priority === 'P2',
+          important: false,
+          urgent: false,
           order: newOrder(Math.max(-1, ...siblings.map((task) => task.order))),
         });
         store.stopUndoCapture();
@@ -172,13 +172,10 @@ export function CalendarTaskDraft({
             aria-label="新任务优先级"
             value={priority}
             disabled={created.current}
-            onChange={(event) => setPriority(event.target.value as Priority)}
+            onChange={(event) => setPriority(Number(event.target.value) as Priority)}
             className="h-8 rounded-[var(--radius-sm)] border border-[var(--border-strong)] bg-transparent px-2 text-xs"
           >
-            <option value="P3">普通</option>
-            <option value="P2">紧急</option>
-            <option value="P1">重要</option>
-            <option value="P0">最高</option>
+            {PRIORITY_ORDER.map(value => <option key={value} value={value}>{PRIORITY_META[value].label}</option>)}
           </select>
         </div>
         {error && (

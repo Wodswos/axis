@@ -103,7 +103,7 @@ test('empty results stay empty; new tasks inherit filters; mobile controls and d
   await page.getByRole('textbox', { name: '添加任务', exact: true }).press('Enter');
   await expect(rows(page).getByText('new_current', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: '更多任务筛选', exact: true }).click();
-  await selectValue(page.getByRole('combobox', { name: '筛选任务优先级', exact: true }), 'P0');
+  await selectValue(page.getByRole('combobox', { name: '筛选任务优先级', exact: true }), '10');
   await page.keyboard.press('Escape');
   for (const view of ['列表', '四象限', '甘特图', '日历']) {
     await tab(page, view).click();

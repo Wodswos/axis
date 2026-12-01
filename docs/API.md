@@ -34,7 +34,7 @@ curl "$AXIS_URL/api/v1/tasks?status=doing&limit=100" -H "Authorization: Bearer $
 curl "$AXIS_URL/api/v1/tasks" \
   -H "Authorization: Bearer $AXIS_TOKEN" -H 'Content-Type: application/json' \
   -H 'Idempotency-Key: example-create-task-001' \
-  -d '{"title":"整理本周计划","status":"todo","parentId":"PROJECT_ID","priority":"P1","dueAt":1796205600000}'
+  -d '{"title":"整理本周计划","status":"todo","parentId":"PROJECT_ID","priority":7,"dueAt":1796205600000}'
 ```
 
 公网入口目前为 HTTP；需要在不受信网络传送 Token 时，应通过部署者配置的 HTTPS/VPN 访问。
@@ -46,7 +46,7 @@ Skill 入口与参考文档分别随构建发布于 `/api/guide.md` 和 `/api/re
 | 用户需求 | 接口与约定 |
 | --- | --- |
 | 快速掌握 workspace | `GET /api/v1/context` 返回全局计数、分页活动根节点和规范；`GET /api/v1/tasks/{id}/context` 返回目标正文、完整路径、分页子节点、资源及继承绑定，项目 ID 也支持。无需读完整账号正文。 |
-| 在正确位置创建 Task | 按 ID／完整路径定位；创建 TODO 必须显式 parentId（顶层 null）、priority=P0–P3、dueAt=UTC epoch 毫秒。startAt 可选，不晚于 dueAt。时间／优先级缺失需澄清或使用用户已有明确约定。 |
+| 在正确位置创建 Task | 按 ID／完整路径定位；创建 TODO 必须显式 parentId（顶层 null）、priority=1–10（整数，10 最高）、dueAt=UTC epoch 毫秒。startAt 可选，不晚于 dueAt。时间／优先级缺失需澄清或使用用户已有明确约定。 |
 | 完整简练的变更回执 | 成功写入在原 data 外追加 change：业务含字段 before/after、级联对象、路径／链接和 changedCount；长正文用字符数及 SHA-256。正文接口给前后版本；异步执行给 accepted 与资源状态。详见 [反馈约定](skills/axis-api/references/feedback.md)。 |
 | 创建受管 Workspace／Agent | 用 execute Token 读取有效配置／已有实例／会话，调用 `/api/v1/tasks/{taskId}/workspace-launch` 或 `/agents`，轮询真实环境／Agent 状态。详见 [执行流程](skills/axis-api/references/execution.md)。 |
 | 结束必须文档化 | `POST /api/v1/tasks/{id}/close` 原子创建子文本节点、回填摘要及链接、设置 done/archived；绑定 Agent report 也始终文档化，但不自动完成 TODO。 |

@@ -14,7 +14,7 @@ import { useTaskDomFocus } from '../useTaskDomFocus';
 import { focusedTaskPath } from '../taskNavigation';
 import { readTaskSort } from '../taskFilters';
 import { useUI } from '@/state/ui';
-import { TaskCheckbox, PRIORITY_VAR } from '@/shared/components';
+import { TaskCheckbox, PRIORITY_VAR, priorityText, PriorityDot } from '@/shared/components';
 import { ganttDragPatch, ganttDragRange, type GanttDragMode } from './drag';
 import { useTaskWindow } from '../TaskWindowControls';
 import { createWheelPager } from './wheelPaging';
@@ -27,7 +27,7 @@ import { useGanttTouchPaging } from './useGanttTouchPaging';
  *   无时间任务不画条、默认也不占行(底部「未排期」坞里可以拖进来排期)。
  * - 排期方式:拖条整体平移 / 拖条两端伸缩(**吸附到 5 分钟**,不是整天)/
  *   在行内空白处按下拖出一段 / 从「未排期」坞拖到某一天。
- * - 条的颜色 = 优先级(P0 红 / P1 橙 / P2 蓝 / P3 青绿),整条无边框。
+ * - 条的颜色 = 优先级（1–10 红色深浅）,整条无边框。
  *   条色不随开始/截止时间变化;已完成 = **绿色**(完成度优先于优先级,一眼可辨)。
  *   未开始/进行中/逾期由名称旁的状态点提示。
  *   逾期条右上角带红色「!」角标;结构节点(kind=node)不画条、不进未排期坞,只作分组行。
@@ -371,7 +371,7 @@ export function GanttView() {
           <span className="flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-[var(--danger)]" />已逾期</span>
           <span className="text-muted/40">|</span>
           <span>条色 = 优先级</span>
-          {(['P0', 'P1', 'P2', 'P3'] as const).map((p) => (
+          {([1, 4, 7, 10] as const).map((p) => (
             <span key={p} className="flex items-center gap-1">
               <span className="h-2 w-3 rounded-[var(--radius-xs)]" style={{ background: PRIORITY_VAR[p] }} />
               {p}
@@ -379,7 +379,7 @@ export function GanttView() {
           ))}
           <span className="text-muted/40">·</span>
           <span className="flex items-center gap-1">
-            <span className="h-2 w-3 rounded-[var(--radius-xs)]" style={{ background: 'color-mix(in srgb, var(--success) 75%, transparent)' }} />
+            <span className="h-2 w-3 rounded-[var(--radius-xs)]" style={{ background: 'var(--task-completed-surface)' }} />
             已完成
           </span>
         </span>
@@ -457,7 +457,7 @@ export function GanttView() {
                       </span>
                     ) : (
                       <>
-                        <TaskCheckbox done={r.task.status === 'done'} onChange={() => store.toggleTaskDone(r.task.id)} className="!h-3.5 !w-3.5 shrink-0 max-md:!min-h-8 max-md:!min-w-7" />
+                        <PriorityDot task={r.task} /><TaskCheckbox done={r.task.status === 'done'} onChange={() => store.toggleTaskDone(r.task.id)} className="!h-3.5 !w-3.5 shrink-0 max-md:!min-h-8 max-md:!min-w-7" />
                         <span className={cn('h-1 w-1 shrink-0 rounded-full md:h-1.5 md:w-1.5', STATUS_DOT[vs.kind])} title={vs.label} />
                       </>
                     )}
@@ -534,14 +534,14 @@ export function GanttView() {
                         style={{
                           left: xOf(visibleRange.start),
                           width: Math.max(8, xOf(visibleRange.end) - xOf(visibleRange.start)),
-                          // 日期调整只改变排期与状态点,不改变优先级条色;完成态保留绿色。
+                          // Priority controls the fill; completed tasks use a neutral surface.
                           background:
                             vs.kind === 'done'
-                              ? 'color-mix(in srgb, var(--success) 75%, transparent)'
+                              ? 'var(--task-completed-surface)'
                               : pColor,
-                          color: 'var(--text-inverse)',
+                          color: vs.kind === 'done' ? 'var(--task-completed-text)' : priorityText(p),
                         }}
-                        title={`${r.task.title || 'Untitled'} · ${p} · ${vs.label} · ${fmtMD(visibleRange.start)} ${fmtHM(visibleRange.start)} ~ ${fmtMD(visibleRange.end)} ${fmtHM(visibleRange.end)}${isDragging && dragging ? ` → ${dragging.mode === 'move' ? '平移' : dragging.mode === 'start' ? '开始端' : '截止端'} ${fmtDeltaMin(dragging.deltaMin)}` : ''}`}
+                        title={`${r.task.title || 'Untitled'} · 优先级 ${p} · ${vs.label} · ${fmtMD(visibleRange.start)} ${fmtHM(visibleRange.start)} ~ ${fmtMD(visibleRange.end)} ${fmtHM(visibleRange.end)}${isDragging && dragging ? ` → ${dragging.mode === 'move' ? '平移' : dragging.mode === 'start' ? '开始端' : '截止端'} ${fmtDeltaMin(dragging.deltaMin)}` : ''}`}
                       >
                         {barW > 60 && (
                           <span className="truncate px-2 leading-none"><TaskTitle title={r.task.title} /></span>

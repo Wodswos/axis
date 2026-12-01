@@ -9,6 +9,8 @@ import {
   isProject,
   isTextNode,
   priorityOf,
+  PRIORITY_ORDER,
+  PRIORITY_META,
   needsPriorityReview,
   type Priority,
 } from '@axis/core';
@@ -244,17 +246,14 @@ export const TaskInspector = forwardRef<TaskInspectorHandle, Props>(function Tas
               </span>
               <SelectField
                 aria-label="优先级"
-                value={needsPriorityReview(task) ? 'unreviewed' : priorityOf(task)}
-                onValueChange={(value) => store.setTaskPriority(task.id, value as Priority)}
+                value={needsPriorityReview(task) ? 'unreviewed' : String(priorityOf(task))}
+                onValueChange={(value) => store.setTaskPriority(task.id, Number(value) as Priority)}
                 className="h-8 w-full gap-1 px-2 [&>span:first-child]:gap-1.5"
-                triggerLabel={needsPriorityReview(task) ? '待分级' : priorityOf(task)}
-                title={needsPriorityReview(task) ? '待分级 · 默认 P3' : `优先级 ${priorityOf(task)}`}
+                triggerLabel={needsPriorityReview(task) ? '待分级' : `${priorityOf(task)} 级`}
+                title={needsPriorityReview(task) ? '待分级 · 默认 1 级' : `优先级 ${priorityOf(task)}`}
                 options={[
-                  ...(needsPriorityReview(task) ? [{ value: 'unreviewed', label: '待分级 · 默认 P3', description: '选择优先级完成分级', color: 'var(--p3)', disabled: true }] : []),
-                  { value: 'P0', label: 'P0 · 重要且紧急', description: '立即处理', color: 'var(--p0)' },
-                  { value: 'P1', label: 'P1 · 重要', description: '优先投入时间', color: 'var(--p1)' },
-                  { value: 'P2', label: 'P2 · 紧急', description: '尽快处理或委托', color: 'var(--p2)' },
-                  { value: 'P3', label: 'P3 · 普通', description: '按常规安排', color: 'var(--p3)' },
+                  ...(needsPriorityReview(task) ? [{ value: 'unreviewed', label: '待分级 · 默认 1 级', description: '选择优先级完成分级', color: 'var(--text-muted)', disabled: true }] : []),
+                  ...PRIORITY_ORDER.map(priority => ({ value: String(priority), label: PRIORITY_META[priority].label, color: `var(--priority-${priority})` })),
                 ]}
               />
             </div>

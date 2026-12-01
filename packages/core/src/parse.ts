@@ -1,11 +1,12 @@
 import { Priority } from './types';
+import { normalizePriority } from './quadrant';
 import { addDays, dayKeyOf, nextWeekday, startOfDay } from './time';
 import { parseTaskTitle } from './taskTitle';
 
 /**
  * Quick Capture 内联语法(全是加速器,不强制):
  *   #tag 标签(可多个)
- *   !P0..!P3 或 !(=P1) !!(=P0)
+ *   !1..!10 或 !(=7) !!(=10)，兼容旧 !P0..!P3
  *   ~90m / ~2h 预估时长
  *   @今天 @明天 @后天 / @today @tomorrow @mon..@sun / @2026-09-01
  *   日期后可跟 @21:30 / @9:05 设定当天时刻(无日期时默认今天)
@@ -59,12 +60,17 @@ export function parseCapture(input: string, now: Date = new Date()): ParsedCaptu
   });
 
   text = text.replace(/(^|\s)!!?(?=\s|$)/g, (m, _s) => {
-    priority = m.trim() === '!!' ? 'P0' : 'P1';
+    priority = m.trim() === '!!' ? 10 : 7;
     return ' ';
   });
 
   text = text.replace(/(^|\s)!p([0-3])(?=\s|$)/gi, (_m, _s, p) => {
-    priority = `P${p}` as Priority;
+    priority = normalizePriority(`P${p}`);
+    return ' ';
+  });
+
+  text = text.replace(/(^|\s)!(10|[1-9])(?=\s|$)/g, (_m, _s, p) => {
+    priority = Number(p) as Priority;
     return ' ';
   });
 

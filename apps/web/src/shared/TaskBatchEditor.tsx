@@ -2,8 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { useLocation } from 'react-router';
 import { CalendarDays, Flag } from 'lucide-react';
 import { Button, Dialog, DialogContent, SelectField, cn } from '@axis/ui';
-import { dayKeyOf, isStructural, needsPriorityReview, planTaskBatch, priorityOf, PRIORITY_META, PRIORITY_ORDER, type BatchDateEdit, type Priority, type Task, type TaskBatchChange } from '@axis/core';
+import { dayKeyOf, isStructural, needsPriorityReview, planTaskBatch, priorityOf, PRIORITY_META, type BatchDateEdit, type Priority, type Task, type TaskBatchChange } from '@axis/core';
 import { useAxis } from '@axis/crdt';
+import { PriorityPicker } from './components';
 import { useUI } from '@/state/ui';
 
 export function TaskBatchActions({ ids, onOpen }: { ids: string[]; onOpen?: () => void }) {
@@ -30,7 +31,7 @@ function summary(tasks: Task[], field: 'startAt' | 'dueAt' | 'priority') {
   const values = [...new Set(tasks.map(task => field === 'priority' ? needsPriorityReview(task) ? 'unreviewed' : priorityOf(task) : task[field] ?? null))];
   if (values.length > 1) return '多个值';
   if (values[0] == null) return '未设置';
-  if (values[0] === 'unreviewed') return '待分级 · 默认 P3';
+  if (values[0] === 'unreviewed') return '待分级 · 默认 1 级';
   return field === 'priority' ? PRIORITY_META[values[0] as Priority].label : new Date(Number(values[0])).toLocaleString([], { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
 
@@ -100,7 +101,7 @@ function Editor({ request }: { request: Request }) {
           </> : <label className="block space-y-2 text-xs"><span>移动天数（正数顺延，负数提前）</span><input aria-label="移动天数" type="number" min={-3660} max={3660} step={1} value={days} onChange={e => setDays(e.target.value)} className={cn(inputClass, 'w-full')} /><span className="block leading-5 text-muted">保留每项原时刻和起止间隔，未排期任务不修改。</span></label>}
         </div> : <div className="space-y-3">
           <p className="text-xs text-muted">当前：{summary(eligible, 'priority')}</p>
-          <div className="grid grid-cols-2 gap-2">{PRIORITY_ORDER.map(value => <button key={value} type="button" aria-pressed={priority === value} onClick={() => setPriority(value)} className={cn('min-h-11 rounded-[var(--radius-md)] border px-3 py-2 text-left text-xs', priority === value ? 'border-[var(--accent-solid)] bg-[var(--selection)]' : 'border-[var(--border)] hover:bg-[var(--surface)]')}>{PRIORITY_META[value].label}</button>)}</div>
+          <PriorityPicker value={priority} onChange={setPriority} disabled={busy} />
         </div>}
         {hasChange && <p role={validation ? 'alert' : 'status'} className={cn('mt-4 text-xs leading-5', validation ? 'text-[var(--danger)]' : 'text-muted')}>{validation || `将更新 ${count} 项${skipped ? `，${skipped} 项不适用` : ''}。`}</p>}
       </>}

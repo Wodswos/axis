@@ -78,7 +78,7 @@
   "change": {
     "operation": "PATCH /api/v1/tasks/t_123",
     "outcome": "applied",
-    "summary": "已更新「Axis / API / 重构回执」：priority P2 -> P1",
+    "summary": "已更新「Axis / API / 重构回执」：priority 4 -> 7",
     "changedCount": 1,
     "items": [
       {
@@ -89,7 +89,7 @@
         "url": "/tasks?focusTask=t_123",
         "action": "updated",
         "fields": {
-          "priority": { "before": "P2", "after": "P1" }
+          "priority": { "before": 4, "after": 7 }
         }
       }
     ]
@@ -142,7 +142,7 @@
 | `summary` `[v1.2 目标]` | `/tasks`, `/projects` | `true` 时返回轻量化摘要，不返回长正文 `notes` |
 | `includePath` `[v1.2 目标]` | `/tasks` | `true` 时附加 `pathTitles` 便于同名候选直接消歧 |
 | `kind` `[v1.2 目标]` | `/tasks` | `todo` / `node` 筛选 |
-| `priority` `[v1.2 目标]` | `/tasks` | `P0`–`P3`（支持逗号分隔多选） |
+| `priority` `[v1.2 目标]` | `/tasks` | 1–10 的整数（10 最高）（支持逗号分隔多选） |
 | `dueBefore` / `dueAfter` `[v1.2 目标]` | `/tasks` | 按截止时间范围过滤（兼容 ISO-8601 与 UTC 毫秒） |
 
 ---
@@ -154,7 +154,7 @@
 | 操作 | 端点 | 关键语义 |
 | --- | --- | --- |
 | 创建项目 | `POST /api/v1/projects` | 必填 `title`；可选 `notes`、`status`（`todo`/`archived`）、`order`、样式字段。创建后 `project: true, kind: "node", parentId: null` |
-| 创建 TODO | `POST /api/v1/tasks` | `kind` 为 `"todo"` 或省略时：**强制必填** `title`、`parentId`（顶层显式 `null`）、`priority`（`P0`–`P3`）、`dueAt`；禁止初始状态为 `done`/`archived`；`startAt` 可选且 `startAt <= dueAt`；状态省略时有父节点默认 `todo`，顶层默认 `inbox` |
+| 创建 TODO | `POST /api/v1/tasks` | `kind` 为 `"todo"` 或省略时：**强制必填** `title`、`parentId`（顶层显式 `null`）、`priority`（1–10 的整数（10 最高））、`dueAt`；禁止初始状态为 `done`/`archived`；`startAt` 可选且 `startAt <= dueAt`；状态省略时有父节点默认 `todo`，顶层默认 `inbox` |
 | 创建文档/分组 | `POST /api/v1/tasks` | `kind: "node"`，豁免 `priority` 与 `dueAt`，默认状态 `todo`；`[v1.2 目标]` 同样要求显式传 `parentId`（顶层传 `null`） |
 | 读取单对象 | `GET /api/v1/{tasks\|projects}/{id}` | 返回完整对象与 `ETag` |
 | 局部修改 | `PATCH /api/v1/{tasks\|projects}/{id}` | 仅传变化字段，建议带 `If-Match`；**禁止**直接把 TODO 改为 `done`/`archived`（返回 `409`）；`node` 转 `todo` 时强制补齐 `priority` 和 `dueAt`；禁止写入 `id`/`ownerId`/`createdAt`/`updatedAt`/`completedAt`（未知字段返回 `400`） |

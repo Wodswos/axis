@@ -1,10 +1,10 @@
 import { isStructural } from './tree';
-import { quadrantFields } from './quadrant';
-import type { Priority, Task } from './types';
+import { normalizePriority, quadrantFields } from './quadrant';
+import type { Priority, LegacyPriority, Task } from './types';
 
 export type BatchDateEdit = { action: 'clear' } | { action: 'set'; date: string; time?: string };
 export interface TaskBatchChange {
-  priority?: Priority;
+  priority?: Priority | LegacyPriority;
   startAt?: BatchDateEdit;
   dueAt?: BatchDateEdit;
   shiftDays?: number;
@@ -41,7 +41,7 @@ function dateValue(edit: BatchDateEdit, previous: number | null | undefined, end
 
 /** Plan and validate the entire selection before opening a Yjs transaction (which cannot roll back). */
 export function planTaskBatch(tasks: readonly Task[], ids: readonly string[], change: TaskBatchChange): TaskBatchPlan {
-  if (change.priority !== undefined && !['P0', 'P1', 'P2', 'P3'].includes(change.priority)) throw new Error('优先级无效。');
+  if (change.priority !== undefined && normalizePriority(change.priority) === undefined) throw new Error('优先级必须为 1–10 的整数。');
   if (change.shiftDays !== undefined && (!Number.isInteger(change.shiftDays) || Math.abs(change.shiftDays) > 3660 || change.startAt || change.dueAt))
     throw new Error('整体移动需要单独设置有效的天数（最多 3660 天）。');
   const byId = new Map(tasks.map(task => [task.id, task]));

@@ -3,7 +3,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import type { Hono, Context } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
-import { addDays, buildChildrenMap, canReparent, dateFromDayKey, dayKeyOf, descendantsOf, isProject, logCountOn, MIND_APPEARANCE_FIELDS, periodOfReview, validDayKey, validateAxisData, validateHabitConfig, type Habit, type ReviewPeriod, type Task } from '../../../packages/core/src/index';
+import { normalizePriority, addDays, buildChildrenMap, canReparent, dateFromDayKey, dayKeyOf, descendantsOf, isProject, logCountOn, MIND_APPEARANCE_FIELDS, periodOfReview, validDayKey, validateAxisData, validateHabitConfig, type Habit, type ReviewPeriod, type Task } from '../../../packages/core/src/index';
 import type { AxisStore } from '../../../packages/crdt/src/store';
 import type { DB, ApiTokenRow } from './db';
 import type { setupSync } from './sync';
@@ -209,7 +209,7 @@ export function setupRestApi(app: Hono, db: DB, getSync: () => Sync, currentUser
       fields(body, project ? PROJECT_FIELDS : TASK_FIELDS); title(body.title);
       if (!project && body.kind !== 'node') {
         if (!Object.hasOwn(body, 'parentId')) fail('创建 TODO 必须明确 parentId；顶层请显式使用 null');
-        if (!['P0', 'P1', 'P2', 'P3'].includes(String(body.priority))) fail('创建 TODO 必须明确 priority（P0–P3）');
+        if (normalizePriority(body.priority) === undefined) fail('创建 TODO 必须明确 priority（1–10 的整数，10 最高）');
         if (!Number.isSafeInteger(body.dueAt) || Number(body.dueAt) < 100000000000 || Number(body.dueAt) > 8640000000000000) fail('创建 TODO 必须明确 dueAt（UTC epoch 毫秒）');
         if (['done', 'archived'].includes(String(body.status))) fail('请先创建 TODO，再通过 /close 提交交付文档并结束');
       }
@@ -226,7 +226,7 @@ export function setupRestApi(app: Hono, db: DB, getSync: () => Sync, currentUser
       const task = taskById(store, c.req.param('id')!, project); checkMatch(c, task);
       if (!project && task.kind !== 'node' && body.status !== task.status && ['done', 'archived'].includes(String(body.status))) fail('结束 TODO 必须使用 /close 创建文档并回填工单', 409);
       if (!project && task.kind === 'node' && Object.hasOwn(body, 'kind') && body.kind !== 'node') {
-        if (!['P0', 'P1', 'P2', 'P3'].includes(String(body.priority)) || !Number.isSafeInteger(body.dueAt) || Number(body.dueAt) < 100000000000 || Number(body.dueAt) > 8640000000000000) fail('转换为 TODO 必须明确 priority 和 dueAt');
+        if (normalizePriority(body.priority) === undefined || !Number.isSafeInteger(body.dueAt) || Number(body.dueAt) < 100000000000 || Number(body.dueAt) > 8640000000000000) fail('转换为 TODO 必须明确 priority 和 dueAt');
         if (['done', 'archived'].includes(String(body.status ?? task.status))) fail('转换为 TODO 后请通过 /close 结束任务');
       }
       if (project && body.status !== undefined && !['todo', 'archived'].includes(String(body.status))) fail('项目状态需为 todo 或 archived');

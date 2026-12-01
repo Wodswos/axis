@@ -19,7 +19,7 @@ export function mindMetrics(task: Task, depth: number, footer: boolean, inherite
   const checkbox = !isStructural(task) && task.id !== VIRTUAL_ROOT_ID ? 24 : 0;
   const text = (rawTitle ? task.title : taskTitleText(task.title)) || '未命名';
   const widest = Math.max(...text.split('\n').map(measure));
-  const titleWidth = Math.ceil(Math.min(depth === 0 ? 280 : depth === 1 ? 220 : 256, Math.max(depth === 0 ? 124 : 72, widest)));
+  const titleWidth = Math.ceil(Math.min((depth === 0 ? 280 : depth === 1 ? 220 : 256) - (checkbox ? UI_GEOMETRY.priorityBadgeSpace : 0), Math.max(depth === 0 ? 124 : 72, widest)));
   let lines = 0;
   for (const line of text.split('\n')) {
     let width = 0; lines++;
@@ -30,7 +30,7 @@ export function mindMetrics(task: Task, depth: number, footer: boolean, inherite
     }
   }
   return {
-    width: Math.max(depth === 0 ? 160 : 0, Math.max(titleWidth + checkbox, agentActivity ? UI_GEOMETRY.agentBadgeMinWidth : 0) + padX * 2 + 2),
+    width: Math.max(depth === 0 ? 160 : 0, Math.max(titleWidth + checkbox + (checkbox ? UI_GEOMETRY.priorityBadgeSpace : 0), agentActivity ? UI_GEOMETRY.agentBadgeMinWidth : 0) + padX * 2 + 2),
     height: Math.ceil(lines * size * Number(style.lineHeight) + padY * 2 + 2 + (footer ? 20 : 0) + (footer && depth === 0 ? 8 : 0) + (agentActivity ? UI_GEOMETRY.agentBadgeHeight + UI_GEOMETRY.agentBadgeGap : 0)),
     padX, padY,
     signature: JSON.stringify([text, depth, footer, agentActivity, style.fontSize, style.fontFamily, style.fontWeight, style.fontStyle]),
