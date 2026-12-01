@@ -180,6 +180,8 @@ pnpm release:native ios --resume 'backups/native-本次发布目录/ios'
 
 DMG 使用独立的 `desktop-release` workflow，**仅手动触发**；push、PR 合并、打 tag 和 Web 的 `cd` 都不会触发它。workflow 合入默认分支后，进入 Actions → desktop-release → Run workflow，选择 `main`，填写 `version`（例如 `0.1.1`，不带 `v`，暂不接受预发布后缀）。其他分支不能发布。
 
+`macos_runner` 默认选择 Intel 的 `macos-15-intel`，也可选择 ARM 的 `macos-15`；两者都构建包含 Intel 与 Apple Silicon 的通用安装包。运行标题显示版本号和 runner。若构建 job 没有执行任何 step，并报 `The job was not acquired by Runner of type hosted even after multiple attempts`，先查看 annotations 中是否提示 runner 容量不足。这属于机器分配阶段的失败，可在 Run workflow 中切换 runner 后用同一版本重新发起；Re-run jobs 会沿用原运行的提交和参数，不能切换 runner。
+
 默认自动发布 GitHub Release；勾选 `draft` 则保留草稿。一次构建生成同时支持 Apple Silicon 和 Intel 的 `Axis_<版本>_universal.dmg`，并上传 `SHA256SUMS`。Release tag 为 `desktop-v<版本>`，指向点击运行时的精确 `main` 提交。输入版本覆盖本次 Tauri 包版本，不修改仓库中的版本文件。已有 tag／Release 不覆盖；发布阶段先上传到草稿，成功后再公开。若发布失败且已创建 tag 或草稿，需要检查并手工清理本次失败记录，或使用新版本号再运行；构建失败且未创建 tag 时可直接重试。Actions 中也保留安装包 artifact 14 天，供发布失败时取回。
 
 macOS runner 使用冻结的 pnpm／Cargo 依赖，执行 UI lint、类型检查、前端和双架构原生构建、原生单元测试，再挂载 DMG 校验应用标识、版本、两种架构、签名及文件校验和。只有全部成功后才授予发布 job `contents: write` 来创建 tag／Release。构建无需服务器部署密钥，不安装到本机，也不操作生产用户数据。
