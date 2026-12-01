@@ -30,5 +30,8 @@ assert.match(await (await get('/api/guide.md', /text\/plain/)).text(), /Axis/);
 const schema = await (await get('/api/openapi.json', /application\/json/)).json();
 assert.match(schema.openapi, /^3\./);
 assert.equal(schema.info.title, 'Axis Agent API');
+const history = schema.paths?.['/api/agents/{id}/conversation']?.get;
+assert(history?.parameters?.some(parameter => parameter.name === 'diagnosticsBefore' && parameter.in === 'query'),
+  'Missing independent Agent diagnostic pagination; this build would hide conversation history behind logs');
 await get('/api/docs', /text\/html/);
 console.log(`Read-only deployment checks passed (${new Set(assets).size} entry assets).`);
