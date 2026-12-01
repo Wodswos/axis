@@ -11,6 +11,7 @@ const InboxPage = lazy(() => import('./features/inbox/page'));
 const FocusPage = lazy(() => import('./features/focus/page'));
 const HabitsPage = lazy(() => import('./features/habits/page'));
 const SettingsPage = lazy(() => import('./features/settings/page'));
+const NotificationsPage = lazy(() => import('./features/notifications/page'));
 const LoginPage = lazy(() => import('./features/auth/page'));
 const GalleryPage = lazy(() => import('./features/gallery/GalleryPage'));
 const ReviewsPage = lazy(() => import('./features/reviews/page'));
@@ -53,6 +54,7 @@ export default function App() {
           <Route path="/reviews" element={page(ReviewsPage)} />
           <Route path="/trash" element={page(TrashPage)} />
           <Route path="/settings" element={page(SettingsPage)} />
+          <Route path="/notifications" element={page(NotificationsPage)} />
           <Route path="/accounts" element={<Navigate to="/settings#accounts" replace />} />
           <Route path="/gallery" element={page(GalleryPage)} />
         </Route>

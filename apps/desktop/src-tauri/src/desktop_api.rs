@@ -58,7 +58,8 @@ impl DesktopApi {
         let origin = serde_json::to_string(&self.origin.origin().ascii_serialization())
             .expect("serialize desktop API origin");
         format!(
-            "if (location.protocol === 'tauri:' && location.host === 'localhost') {{ \
+            "if ((location.protocol === 'tauri:' && location.host === 'localhost') || \
+             (['http:', 'https:'].includes(location.protocol) && location.host === 'tauri.localhost')) {{ \
              window.__AXIS_DESKTOP_ORIGIN__ = {origin}; }}"
         )
     }
@@ -177,7 +178,7 @@ pub(crate) async fn desktop_api_request(
     timeout_ms: u64,
 ) -> Result<DesktopResponse, &'static str> {
     let page = window.url().map_err(|_| "无法读取桌面工作区")?;
-    if window.label() != "main" || page.scheme() != "tauri" || page.host_str() != Some("localhost")
+    if window.label() != "main" || !bundled_origin(&page)
     {
         return Err("请求来源不受信任");
     }
@@ -258,9 +259,23 @@ pub(crate) async fn desktop_api_request(
     Ok(DesktopResponse { status, body })
 }
 
+fn bundled_origin(page: &Url) -> bool {
+    (page.scheme() == "tauri" && page.host_str() == Some("localhost"))
+        || (matches!(page.scheme(), "http" | "https") && page.host_str() == Some("tauri.localhost") && page.port().is_none())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn accepts_only_bundled_desktop_origins() {
+        for origin in ["tauri://localhost/", "http://tauri.localhost/", "https://tauri.localhost/"] {
+            assert!(bundled_origin(&Url::parse(origin).unwrap()));
+        }
+        for origin in ["http://localhost/", "https://evil.example/", "https://tauri.localhost.evil.example/", "http://tauri.localhost:4000/"] {
+            assert!(!bundled_origin(&Url::parse(origin).unwrap()));
+        }
+    }
 
     #[test]
     fn desktop_api_rejects_paths_outside_the_pinned_api() {

@@ -2613,12 +2613,9 @@ export class AgentService {
         this.db.agentRuntime.put(userId, "task-question", {
           id: digest([id, requestId]),
           agentId: id,
-          ...{
-            questions,
-            roundId: round.id,
-            generation: agent.sessionGeneration ?? 0,
-          },
+          ...{ questions, roundId: round.id, generation: agent.sessionGeneration ?? 0 },
         });
+      if (input.kind === 'waiting' && !questions) this.db.notifications.emit({ ownerId: userId, key: `waiting:${id}:${requestId}`, kind: 'agent.input', title: `${agent.name} · 等待回答`, body: '请打开会话查看需要处理的问题。', taskId: agent.taskId, agentId: id, createdAt: event.createdAt, expiresAt: event.createdAt + 86400000 });
       if (!["accepted", "awaiting_review", "cancelled"].includes(round.state)) {
         if (input.kind === "waiting") round.state = "waiting_user";
         else if (input.kind === "running" || input.kind === "idle")
@@ -3373,7 +3370,9 @@ export class AgentService {
       agent.environmentId,
       [
         `test "$(tmux display-message -p -t ${q(pane.id)} '#{pane_pid} #{pid}')" = ${q(`${pane.pid} ${pane.serverPid}`)}`,
-        `tmux display-message -p -t ${q(pane.id)} 'AXIS_EXIT=#{pane_dead_status}'`,
+        // tmux may expose pane_dead before it has reaped and published the exit
+        // status. Recheck briefly without losing the original process identity.
+        `axis_exit_status=''; axis_exit_attempt=0; while [ "$axis_exit_attempt" -lt 20 ]; do test "$(tmux display-message -p -t ${q(pane.id)} '#{pane_pid} #{pid}')" = ${q(`${pane.pid} ${pane.serverPid}`)} || exit 1; axis_exit_status=$(tmux display-message -p -t ${q(pane.id)} '#{pane_dead_status}'); test -z "$axis_exit_status" || break; axis_exit_attempt=$((axis_exit_attempt + 1)); sleep 0.05; done; printf 'AXIS_EXIT=%s\\n' "$axis_exit_status"`,
         `tmux capture-pane -p -S -40 -t ${q(pane.id)}`,
       ].join(" && "),
     );

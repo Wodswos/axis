@@ -1,4 +1,5 @@
 import React, { forwardRef, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
+import { TaskReminders } from '../features/notifications/TaskReminders';
 import { Plus, X, MoreHorizontal, ChevronRight, Folder, FileText, Settings2 } from 'lucide-react';
 import { cn, SheetTitle, SelectField } from '@axis/ui';
 import {
@@ -260,6 +261,7 @@ export const TaskInspector = forwardRef<TaskInspectorHandle, Props>(function Tas
           </div>
         )}
         <NodeWorkspace key={`workspace:${store.userId}:${task.id}`} taskId={task.id} beforeAction={draft.commit} />
+        {!node && <TaskReminders key={`reminders:${task.id}`} task={task} />}
         <div className="mb-5"><TaskWorkspace key={task.id} taskId={task.id} /></div>
         <TaskDescription key={`description:${store.userId}:${task.id}`} task={task} draft={draft} textNode={text} />
         {(children.length > 0 || addingChild) && (

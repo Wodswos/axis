@@ -14,6 +14,7 @@ import {
   Menu,
   BookOpen,
   Trash2,
+  Bell,
 } from 'lucide-react';
 import { BrandLogo, cn } from '@axis/ui';
 import { activeTasks, inboxTasks, isProject, savedViewHref, sortSiblings } from '@axis/core';
@@ -33,6 +34,8 @@ import { AgentSidebar } from '../features/work/AgentSidebar';
 import { SidebarResize, useSidebarWidth } from './SidebarResize';
 import { ReviewReminder } from '../features/reviews/ReviewReminder';
 import { HabitReminder } from '../features/habits/HabitReminder';
+import { NotificationHost } from '../features/notifications/NotificationHost';
+import { useNotifications } from '../features/notifications/state';
 import { SavedViewsNav } from '../features/tasks/savedViews/SavedViewsNav';
 import { TASK_VIEWS } from '../features/tasks/viewOptions';
 import { useMobileNavigationSwipe } from './useMobileNavigationSwipe';
@@ -93,9 +96,11 @@ const tools = [
 ];
 
 export function Layout() {
+  const notificationState = useNotifications();
   const { phase, user, error } = useAuth();
   const data = useAxisData();
   const store = useAxis();
+  const unreadNotifications = notificationState.owner === store.userId ? notificationState.unread : 0;
   const location = useLocation();
   const agentView = /^\/work\/agents\/[^/]+\/?$/.test(location.pathname);
   const [sidebarTab,setSidebarTab]=useState<'project'|'agent'>(agentView?'agent':'project');
@@ -250,6 +255,7 @@ export function Layout() {
               </nav></>}
             </div>
             <div className="shrink-0 pt-4">
+              <Link to="/notifications" className="workspace-nav" aria-current={location.pathname === '/notifications' ? 'page' : undefined}><Bell /><span>通知</span>{unreadNotifications > 0 && <span className="ui-count ml-auto tabular-nums">{unreadNotifications > 999 ? '999+' : unreadNotifications}</span>}</Link>
               <Link to="/trash" className="workspace-nav" aria-current={location.pathname === '/trash' ? 'page' : undefined}>
                 <Trash2 />
                 <span>回收站</span>
@@ -285,6 +291,7 @@ export function Layout() {
             </button>
             <span className="hidden text-xs text-muted md:inline">我的工作空间</span>
             <div className="ml-auto flex items-center gap-3">
+              <Link to="/notifications" aria-label={`通知${unreadNotifications ? `，${unreadNotifications} 条未读` : ''}`} className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] p-1 text-muted hover:bg-[var(--bg-hover)] active:bg-[var(--bg-active)]"><Bell size={16} />{unreadNotifications > 0 && <span className="ui-count tabular-nums">{unreadNotifications > 99 ? '99+' : unreadNotifications}</span>}</Link>
               <ReviewReminder />
               <RunningTimer />
               <button
@@ -358,6 +365,7 @@ export function Layout() {
       <TaskBatchEditor />
       <TaskDeletionDialog />
       <HabitReminder key={store.userId} />
+      <NotificationHost key={`notifications:${store.userId}`} />
       {tmuxView && (
         <Suspense fallback={null}>
           <TmuxViewer />

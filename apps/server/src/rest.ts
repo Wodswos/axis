@@ -19,7 +19,7 @@ function fail(message: string, status: ContentfulStatusCode = 400): never { thro
 const digest = (value: string) => createHash('sha256').update(value).digest('hex');
 const etag = (entity: unknown) => `"${digest(JSON.stringify(entity))}"`;
 const tokenInfo = (row: ApiTokenRow) => ({ id: row.id, name: row.name, permission: row.permission, createdAt: row.created_at, expiresAt: row.expires_at });
-const TASK_FIELDS = ['title', 'notes', 'status', 'kind', 'parentId', 'order', 'priority', 'important', 'urgent', 'tags', 'startAt', 'dueAt', 'estimateMin', ...MIND_APPEARANCE_FIELDS];
+const TASK_FIELDS = ['title', 'notes', 'status', 'kind', 'parentId', 'order', 'priority', 'important', 'urgent', 'tags', 'startAt', 'dueAt', 'reminders', 'estimateMin', ...MIND_APPEARANCE_FIELDS];
 const PROJECT_FIELDS = ['title', 'notes', 'status', 'order', ...MIND_APPEARANCE_FIELDS];
 const HABIT_FIELDS = ['name', 'icon', 'color', 'cadence', 'targetPerDay', 'reminderTimes', 'reminderAt', 'reminderEnabled'];
 const REVIEW_FIELDS = ['highlights', 'plan', 'friction', 'resolution', 'nextSteps'];

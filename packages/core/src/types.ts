@@ -33,6 +33,7 @@ export interface Task extends MindAppearance {
   tags: ID[];
   startAt?: number | null; // 开始时间(UTC epoch ms);空 = 由 dueAt 推当天开头(见 taskRange)
   dueAt?: number | null; // UTC epoch ms
+  reminders?: import('./notifications').TaskReminder[];
   estimateMin?: number;
   ownerId: ID;
   createdAt: number;

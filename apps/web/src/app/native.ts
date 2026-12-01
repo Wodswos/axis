@@ -7,7 +7,7 @@ const { Capacitor: capacitor, __AXIS_DESKTOP_ORIGIN__: desktopOrigin } = globalT
 };
 // Remote-web mode already has the right origin. Preserve the bundled origin and
 // its IndexedDB data when connecting the normal native app to its account server.
-if (isTauri() && location.protocol === 'tauri:' && desktopOrigin) {
+if (isTauri() && (location.protocol === 'tauri:' || location.hostname === 'tauri.localhost') && desktopOrigin) {
   configureApiOrigin(desktopOrigin);
   configureApiTransport((request) => invoke<{ status: number; body: string }>('desktop_api_request', request)
     .catch((error: unknown) => { throw error instanceof Error ? error : new Error(String(error)); }));

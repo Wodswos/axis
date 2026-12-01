@@ -18,6 +18,7 @@
         "minWidth": 940,
         "minHeight": 600,
         "transparent": false,
+        "backgroundThrottling": "disabled",
         "titleBarStyle": "Visible"
       }
     ],
@@ -25,6 +26,7 @@
       "csp": null
     },
     "trayIcon": {
+      "id": "axis-tray",
       "iconPath": "icons/tray-template.png",
       "iconAsTemplate": true,
       "menuOnLeftClick": false

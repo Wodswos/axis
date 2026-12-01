@@ -10,7 +10,9 @@
   },
   "dependencies": {
     "@capacitor/core": "^6.2.0",
-    "@capacitor/local-notifications": "^6.1.0"
+    "@capacitor/local-notifications": "^6.1.0",
+    "@capacitor/push-notifications": "^6.0.5",
+    "@tauri-apps/plugin-notification": "^2.8.1"
   },
   "peerDependencies": {
     "react": "^18.0.0"

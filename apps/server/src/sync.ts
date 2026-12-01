@@ -137,6 +137,18 @@ export function setupSync(server: ServerType, db: DB, verifyTicket: (ticket: str
   }, 30000);
   heartbeat.unref();
   return {
+    notificationTasks(): { owner: string; tasks: import('../../../packages/core/src/types').Task[] }[] {
+      const owners = new Set([...db.taskDocumentOwners(), ...[...rooms.keys()].filter(key => key.endsWith(':tasks')).map(key => key.slice(0, -6))]);
+      return [...owners].map(owner => {
+        const live = rooms.get(`${owner}:tasks`);
+        const doc = live?.doc ?? new Y.Doc();
+        try {
+          if (!live) { const snapshot = db.loadDocSnapshot(owner, 'tasks'); if (snapshot) Y.applyUpdate(doc, snapshot); }
+          const tasks = [...doc.getMap<Y.Map<unknown>>('items').values()].filter(item => item instanceof Y.Map).map(item => item.toJSON() as import('../../../packages/core/src/types').Task);
+          return { owner, tasks };
+        } finally { if (!live) doc.destroy(); }
+      });
+    },
     /** Stage against live rooms, persist all changes atomically, then broadcast.
      * No async work is allowed between the snapshot and commit. */
     withStore<T>(userId: string, write: boolean, operation: (store: AxisStore) => T, commit?: (result: T) => void, revisionMeta: RevisionMeta = { source: 'api' }): T {

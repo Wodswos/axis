@@ -13,6 +13,6 @@ const config: CapacitorConfig = {
   ios: { contentInset: 'never', scrollEnabled: false },
   // Native networking owns the server's HttpOnly session cookie. Browser CORS
   // and third-party cookie rules must not turn the bundled app into a login loop.
-  plugins: { CapacitorHttp: { enabled: true }, Keyboard: { resize: 'native' } },
+  plugins: { CapacitorHttp: { enabled: true }, Keyboard: { resize: 'native' }, PushNotifications: { presentationOptions: [] } },
 };
 export default config;

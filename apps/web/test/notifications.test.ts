@@ -66,6 +66,34 @@ describe('native notification permissions', () => {
 });
 
 describe('native habit queue', () => {
+  it('does not cancel an overdue request that the OS still reports pending', async () => {
+    await notifications.reconcileTaskNotifications('owner', [{ key: 'task', taskId: 'task', title: 'Task', body: '', at: now + 1000 }]);
+    vi.setSystemTime(now + 2000);
+    await notifications.reconcileTaskNotifications('owner', [{ key: 'task', taskId: 'task', title: 'Task', body: '', at: now + 3000 }]);
+    expect(state.pending).toHaveLength(1); expect(plugin.schedule).toHaveBeenCalledOnce(); expect(plugin.cancel).not.toHaveBeenCalled();
+    state.pending = [];
+    await notifications.reconcileTaskNotifications('owner', [{ key: 'task', taskId: 'task', title: 'Task', body: '', at: now + 3000 }]);
+    expect(state.pending).toEqual([]); expect(plugin.schedule).toHaveBeenCalledOnce();
+  });
+  it('shares the earliest pending slots with Task reminders and cancels only removed occurrences', async () => {
+    await notifications.reconcileHabitNotifications('owner', Array.from({ length: 65 }, (_, index) => plan(`habit-${index}`, now + (index + 2) * 60000)));
+    await notifications.reconcileTaskNotifications('owner', [{ key: 'task-due', taskId: 'task', title: '任务', body: '截止', at: now + 60000 }]);
+    expect(state.pending).toHaveLength(60);
+    expect(state.pending.find(item => item.extra?.key === 'task-due')?.extra?.taskId).toBe('task');
+    await notifications.reconcileTaskNotifications('owner', []);
+    expect(state.pending).toHaveLength(60);
+    expect(state.pending.some(item => item.extra?.taskId)).toBe(false);
+    await notifications.reconcileTaskNotifications('bob', [{ key: 'bob-task', taskId: 'task', title: 'Bob', body: '', at: now + 60000 }]);
+    expect(state.pending).toHaveLength(1);
+    expect(state.pending[0].extra?.ownerId).toBe('bob');
+  });
+  it('routes Task taps separately from habits and leaves account validation to the subscriber', async () => {
+    const action = vi.fn();
+    await notifications.onTaskNotificationAction(action);
+    await notifications.reconcileTaskNotifications('owner', [{ key: 'task-due', taskId: 'task', title: '任务', body: '', at: now + 60000 }]);
+    state.action({ actionId: 'tap', notification: state.pending[0] });
+    expect(action).toHaveBeenCalledWith({ ownerId: 'owner', taskId: 'task' });
+  });
   it('keeps one stable request and never resends an already delivered or cleared occurrence', async () => {
     await notifications.reconcileHabitNotifications('owner', [plan()]);
     expect(state.pending).toHaveLength(1);

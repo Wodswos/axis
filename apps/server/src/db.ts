@@ -5,6 +5,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { TaskRevisions } from './taskRevisions';
 import { BrowserLogins } from './browserLogins';
 import { AgentStore } from './agents/store';
+import { NotificationStore } from './notifications/store';
 
 export interface ApiTokenRow { id: string; user_id: string; name: string; token_hash: string; permission: 'read' | 'write' | 'execute'; created_at: number; expires_at: number }
 export interface ApiRequestRow { fingerprint: string; status: number; response: string }
@@ -53,6 +54,7 @@ export class DB {
   readonly taskRevisions: TaskRevisions;
   readonly browserLogins: BrowserLogins;
   readonly agentRuntime: AgentStore;
+  readonly notifications: NotificationStore;
 
   constructor(dataDir: string) {
     mkdirSync(dataDir, { recursive: true });
@@ -162,7 +164,8 @@ export class DB {
       this.db.exec('ALTER TABLE servers ADD COLUMN agent_proxy TEXT');
     this.taskRevisions = new TaskRevisions(this.db);
     this.browserLogins = new BrowserLogins(this.db);
-    this.agentRuntime = new AgentStore(this.db);
+    this.notifications = new NotificationStore(this.db);
+    this.agentRuntime = new AgentStore(this.db, (owner, run) => this.notifications.agentRun(owner, run));
   }
 
   workspaceLaunch<T>(userId: string, requestId: string): T | null {
@@ -262,14 +265,22 @@ export class DB {
       .map(row => ({ userId: String(row.user_id), agent: JSON.parse(String(row.payload)) as T }));
   }
   saveAgentRecord(userId: string, value: {id: string; taskId: string; state: string; updatedAt: number}): void {
-    this.db.prepare(`INSERT INTO agents(user_id,id,task_id,state,payload,updated_at) VALUES(?,?,?,?,?,?)
-      ON CONFLICT(user_id,id) DO UPDATE SET task_id=excluded.task_id,state=excluded.state,payload=excluded.payload,updated_at=excluded.updated_at`)
-      .run(userId, value.id, value.taskId, value.state, JSON.stringify(value), value.updatedAt);
+    this.notifications.atomic(() => {
+      const previous = this.db.prepare('SELECT state FROM agents WHERE user_id=? AND id=?').get(userId, value.id);
+      this.db.prepare(`INSERT INTO agents(user_id,id,task_id,state,payload,updated_at) VALUES(?,?,?,?,?,?)
+        ON CONFLICT(user_id,id) DO UPDATE SET task_id=excluded.task_id,state=excluded.state,payload=excluded.payload,updated_at=excluded.updated_at`)
+        .run(userId, value.id, value.taskId, value.state, JSON.stringify(value), value.updatedAt);
+      if (value.state === 'failed' && previous?.state !== 'failed') this.notifications.agentFailed(userId, value);
+    });
   }
   appendAgentEvent<T extends {agentId: string; createdAt: number}>(userId: string, value: T): T & {id: number} {
-    const result = this.db.prepare('INSERT INTO agent_events(user_id,agent_id,payload,created_at) VALUES(?,?,?,?)')
-      .run(userId, value.agentId, JSON.stringify(value), value.createdAt);
-    return { ...value, id: Number(result.lastInsertRowid) };
+    return this.notifications.atomic(() => {
+      const result = this.db.prepare('INSERT INTO agent_events(user_id,agent_id,payload,created_at) VALUES(?,?,?,?)')
+        .run(userId, value.agentId, JSON.stringify(value), value.createdAt);
+      const event = { ...value, id: Number(result.lastInsertRowid) };
+      this.notifications.agentEvent(userId, event as unknown as import('../../../packages/core/src/index').AgentEvent);
+      return event;
+    });
   }
   agentEvents<T>(userId: string, agentId: string, after: number, limit = 201): T[] {
     return this.db.prepare('SELECT id,payload FROM agent_events WHERE user_id=? AND agent_id=? AND id>? ORDER BY id LIMIT ?')
@@ -333,8 +344,12 @@ export class DB {
     this.db.prepare('DELETE FROM agent_tokens WHERE user_id=? AND agent_id=?').run(userId, agentId);
   }
   saveAgentReport(userId: string, value: {id: string; agentId: string; taskId: string; createdAt: number}): void {
-    this.db.prepare('INSERT INTO agent_reports(user_id,agent_id,task_id,id,payload,created_at) VALUES(?,?,?,?,?,?)')
-      .run(userId, value.agentId, value.taskId, value.id, JSON.stringify(value), value.createdAt);
+    this.notifications.atomic(() => {
+      this.db.prepare('INSERT INTO agent_reports(user_id,agent_id,task_id,id,payload,created_at) VALUES(?,?,?,?,?,?)')
+        .run(userId, value.agentId, value.taskId, value.id, JSON.stringify(value), value.createdAt);
+      const report = value as typeof value & { agentName?: string; summary?: string };
+      this.notifications.emit({ ownerId: userId, key: `report:${value.agentId}:${value.id}`, kind: 'agent.stage', title: `${report.agentName || 'Agent'} · 阶段成果`, body: report.summary ?? '阶段成果已提交，等待查看。', taskId: value.taskId, agentId: value.agentId, createdAt: value.createdAt, expiresAt: value.createdAt + 86400000 });
+    });
   }
   agentReports<T>(userId: string, taskId: string): T[] {
     return this.db.prepare('SELECT payload FROM agent_reports WHERE user_id=? AND task_id=? ORDER BY created_at,id')
@@ -450,6 +465,9 @@ export class DB {
   }
 
   // docs
+  taskDocumentOwners(): string[] {
+    return this.db.prepare("SELECT user_id FROM docs WHERE name='tasks'").all().map(row => String(row.user_id));
+  }
   loadDocSnapshot(userId: string, name: string): Uint8Array | null {
     const row = this.db.prepare('SELECT snapshot FROM docs WHERE user_id = ? AND name = ?').get(userId, name) as { snapshot: Uint8Array | null } | undefined;
     return row?.snapshot ?? null;

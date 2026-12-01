@@ -6,6 +6,7 @@ import { validateHabitConfig } from './habitConfig';
 import { validateHabitOrder } from './habitOrder';
 import { validateNodeWorkspace } from './executionWorkspace';
 import { validateWorkspaceProfile } from './workspaceProfiles';
+import { validateTaskReminders } from './notifications';
 
 const collections = ['tasks', 'events', 'links', 'sessions', 'habits', 'habitLogs', 'tags', 'reviews'] as const;
 const numeric = new Set(['order', 'createdAt', 'updatedAt', 'startAt', 'dueAt', 'completedAt', 'deletedAt', 'archivedAt', 'estimateMin', 'start', 'end', 'startedAt', 'endedAt', 'plannedMin', 'actualMin', 'distractions', 'count', 'targetPerDay']);
@@ -58,6 +59,7 @@ export function validateAxisData(value: unknown): Partial<AxisData> {
         if (field === 'tags' || field === 'cancelledUnits') check(stringsOnly(fieldValue), `${name}.${field}`);
       }
       if (name === 'tasks') {
+        if (row.reminders !== undefined) validateTaskReminders(row.reminders);
         validateMindAppearance(row);
         check(row.tags === undefined || stringsOnly(row.tags), 'task.tags');
         check(row.kind == null || row.kind === 'todo' || row.kind === 'node', 'task.kind');

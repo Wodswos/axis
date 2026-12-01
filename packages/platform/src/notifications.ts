@@ -2,16 +2,27 @@ import { Capacitor } from '@capacitor/core';
 import { LocalNotifications, type LocalNotificationSchema } from '@capacitor/local-notifications';
 
 export type NotifPermission = 'granted' | 'denied' | 'unsupported' | 'default';
+export const desktopNotifSupported = () => typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+export const androidExactReminders = async (): Promise<'granted' | 'denied' | 'unsupported'> => {
+  if (!nativeNotifSupported() || Capacitor.getPlatform() !== 'android') return 'unsupported';
+  try { return (await LocalNotifications.checkExactNotificationSetting()).exact_alarm === 'granted' ? 'granted' : 'denied'; } catch { return 'unsupported'; }
+};
+export const openAndroidExactReminderSettings = async () => {
+  if (nativeNotifSupported() && Capacitor.getPlatform() === 'android') await LocalNotifications.changeExactNotificationSetting();
+};
 
 export function nativeNotifSupported(): boolean {
   return Capacitor.isNativePlatform() && Capacitor.isPluginAvailable('LocalNotifications');
 }
 
 export function notifSupported(): boolean {
-  return nativeNotifSupported() || typeof Notification !== 'undefined';
+  return nativeNotifSupported() || desktopNotifSupported() || typeof Notification !== 'undefined' && window.isSecureContext;
 }
 
 export async function getNotifPermission(): Promise<NotifPermission> {
+  if (desktopNotifSupported()) {
+    try { return await (await import('@tauri-apps/plugin-notification')).isPermissionGranted() ? 'granted' : 'default'; } catch { return 'unsupported'; }
+  }
   if (nativeNotifSupported()) {
     try {
       const { display } = await LocalNotifications.checkPermissions();
@@ -44,7 +55,9 @@ export async function requestNotifPermission(): Promise<NotifPermission> {
   if (!notifSupported()) return 'unsupported';
   let permission: NotifPermission;
   try {
-    if (nativeNotifSupported()) {
+    if (desktopNotifSupported()) {
+      permission = await (await import('@tauri-apps/plugin-notification')).requestPermission();
+    } else if (nativeNotifSupported()) {
       const current = await getNotifPermission();
       if (current === 'granted' || current === 'denied') permission = current;
       else {
@@ -60,6 +73,10 @@ export async function requestNotifPermission(): Promise<NotifPermission> {
 
 let nextImmediateId = Date.now() % 60000;
 export function notify(title: string, body?: string): void {
+  if (desktopNotifSupported()) {
+    void import('@tauri-apps/plugin-notification').then(async plugin => { if (await plugin.isPermissionGranted()) plugin.sendNotification({ title, body }); }).catch(() => {});
+    return;
+  }
   if (nativeNotifSupported()) {
     const id = nextImmediateId = nextImmediateId % 60000 + 1;
     void LocalNotifications.checkPermissions().then(({ display }) => {
@@ -82,12 +99,15 @@ export interface HabitNotificationPlan {
   body: string;
   at: number;
 }
+export interface TaskNotificationPlan { key: string; taskId: string; title: string; body: string; at: number }
+type ScheduledPlan = HabitNotificationPlan | TaskNotificationPlan;
 const HABIT_KIND = 'cortex.habit-reminder.v1';
-interface HabitNotificationMeta { kind: typeof HABIT_KIND; ownerId: string; habitId: string; key: string; at: number }
+const TASK_KIND = 'axis.task-reminder.v1';
+interface HabitNotificationMeta { kind: typeof HABIT_KIND | typeof TASK_KIND; ownerId: string; habitId: string; taskId?: string; key: string; at: number }
 const habitMeta = (value: unknown): HabitNotificationMeta | undefined => {
   if (!value || typeof value !== 'object') return;
   const meta = value as Partial<HabitNotificationMeta>;
-  if (meta.kind === HABIT_KIND && typeof meta.ownerId === 'string' && typeof meta.habitId === 'string' && typeof meta.key === 'string' && typeof meta.at === 'number') return meta as HabitNotificationMeta;
+  if ((meta.kind === HABIT_KIND || meta.kind === TASK_KIND) && typeof meta.ownerId === 'string' && typeof meta.habitId === 'string' && typeof meta.key === 'string' && typeof meta.at === 'number') return meta as HabitNotificationMeta;
 };
 const isHabitNotification = (value: { extra?: unknown; data?: unknown }) => habitMeta(value.extra ?? value.data);
 const receiptMemory = new Map<string, Record<string, number>>();
@@ -120,7 +140,21 @@ let latestReconcile = 0;
 let reconciliation = Promise.resolve();
 /** Replace only Axis habit requests. Queueing prevents account-change races;
  * successful schedule receipts prevent repeats after a delivered alert is cleared. */
+let scheduledOwner: string | null = null;
+let habitPlans: HabitNotificationPlan[] = [];
+let taskPlans: TaskNotificationPlan[] = [];
+function ownerPlans(owner: string | null) {
+  if (owner !== scheduledOwner || owner === null) { scheduledOwner = owner; habitPlans = []; taskPlans = []; }
+}
 export function reconcileHabitNotifications(ownerId: string | null, plans: HabitNotificationPlan[]): Promise<void> {
+  ownerPlans(ownerId); habitPlans = plans;
+  return reconcileScheduledNotifications(ownerId, [...habitPlans, ...taskPlans]);
+}
+export function reconcileTaskNotifications(ownerId: string | null, plans: TaskNotificationPlan[]): Promise<void> {
+  ownerPlans(ownerId); taskPlans = plans;
+  return reconcileScheduledNotifications(ownerId, [...habitPlans, ...taskPlans]);
+}
+function reconcileScheduledNotifications(ownerId: string | null, plans: ScheduledPlan[]): Promise<void> {
   if (!nativeNotifSupported()) return Promise.resolve();
   const revision = ++latestReconcile;
   const run = reconciliation.catch(() => {}).then(async () => {
@@ -132,9 +166,10 @@ export function reconcileHabitNotifications(ownerId: string | null, plans: Habit
     const receipts = ownerId === null ? {} : readReceipts(ownerId);
     const other = pending.filter(item => !isHabitNotification(item));
     const used = new Set(other.map(item => item.id));
-    const unique = new Map<string, HabitNotificationPlan>();
+    const unique = new Map<string, ScheduledPlan>();
     if (ownerId !== null && permission === 'granted') for (const plan of plans) {
-      if (!plan.key || !plan.habitId || !Number.isFinite(plan.at) || plan.at <= now || receipts[plan.key] && receipts[plan.key]! <= now) continue;
+      const stillPending = pending.some(item => { const meta = isHabitNotification(item); return meta?.ownerId === ownerId && meta.key === plan.key; });
+      if (!plan.key || !('taskId' in plan ? plan.taskId : plan.habitId) || !Number.isFinite(plan.at) || plan.at <= now || receipts[plan.key] && receipts[plan.key]! <= now && !stillPending) continue;
       unique.set(plan.key, { ...plan, at: receipts[plan.key] ?? plan.at });
     }
     // iOS allows 64 pending requests per app. Leave room for other app reminders.
@@ -143,7 +178,8 @@ export function reconcileHabitNotifications(ownerId: string | null, plans: Habit
       const existing = pending.find(item => { const meta = isHabitNotification(item); return meta?.ownerId === ownerId && meta.key === plan.key; });
       const id = existing && !used.has(existing.id) ? existing.id : notificationId(`${ownerId}:${plan.key}`, used);
       used.add(id);
-      return { id, title: plan.title, body: plan.body, sound: 'default', silent: false, threadIdentifier: 'cortex-habits', schedule: { at: new Date(plan.at) }, extra: { kind: HABIT_KIND, ownerId, habitId: plan.habitId, key: plan.key, at: plan.at } } satisfies LocalNotificationSchema;
+      const task = 'taskId' in plan;
+      return { id, title: plan.title, body: plan.body, sound: 'default', silent: false, threadIdentifier: task ? 'axis-tasks' : 'cortex-habits', schedule: { at: new Date(plan.at), ...(task ? { allowWhileIdle: true } : {}) }, extra: { kind: task ? TASK_KIND : HABIT_KIND, ownerId, habitId: task ? plan.taskId : plan.habitId, ...(task ? { taskId: plan.taskId } : {}), key: plan.key, at: plan.at } } satisfies LocalNotificationSchema;
     });
     const matches = (item: typeof pending[number], target: typeof desired[number]) => {
       const meta = isHabitNotification(item);
@@ -182,9 +218,38 @@ export async function onHabitNotificationAction(listener: (action: { ownerId: st
   if (!nativeNotifSupported()) return () => {};
   const handle = await LocalNotifications.addListener('localNotificationActionPerformed', action => {
     const meta = isHabitNotification(action.notification);
-    if (action.actionId === 'tap' && meta) listener({ ownerId: meta.ownerId, habitId: meta.habitId });
+    if (action.actionId === 'tap' && meta?.kind === HABIT_KIND) listener({ ownerId: meta.ownerId, habitId: meta.habitId });
   });
   return () => { void handle.remove(); };
+}
+
+export async function onTaskNotificationAction(listener: (action: { ownerId: string; taskId: string }) => void): Promise<() => void> {
+  if (!nativeNotifSupported()) return () => {};
+  const handle = await LocalNotifications.addListener('localNotificationActionPerformed', action => {
+    const meta = isHabitNotification(action.notification);
+    if (action.actionId === 'tap' && meta?.kind === TASK_KIND && meta.taskId) listener({ ownerId: meta.ownerId, taskId: meta.taskId });
+  });
+  return () => { void handle.remove(); };
+}
+
+/** Returns whether a display request was accepted, never asks for permission. */
+export async function showNotification(title: string, body: string, key: string, open?: () => void, current: () => boolean = () => true): Promise<boolean> {
+  if (await getNotifPermission() !== 'granted') return false;
+  if (!current()) return false;
+  try {
+    if (desktopNotifSupported()) {
+      const plugin = await import('@tauri-apps/plugin-notification');
+      if (!current()) return false;
+      plugin.sendNotification({ title, body });
+    } else if (nativeNotifSupported()) {
+      // Remote Agent alerts are displayed by APNs/FCM; mobile Task alerts are scheduled.
+      return false;
+    } else {
+      const notification = new Notification(title, { body, tag: key, icon: '/icons/icon-192.png' });
+      notification.onclick = () => { window.focus(); open?.(); notification.close(); };
+    }
+    return true;
+  } catch { return false; }
 }
 
 /** 播放短提示音(WebAudio,零音频资产) */

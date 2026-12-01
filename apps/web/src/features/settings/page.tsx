@@ -25,6 +25,8 @@ import { isComposing } from '@/shared/ime';
 import { KubernetesConnections } from '@/shared/KubernetesConnections';
 import { AgentApiSettings } from './AgentApiSettings';
 import { AccountSwitcher } from '../auth/AccountSwitcher';
+import { NotificationSettings } from '../notifications/NotificationSettings';
+import { desktopNotifSupported } from '@axis/platform';
 
 export default function SettingsPage() {
   const auth = useAuth();
@@ -457,7 +459,7 @@ export default function SettingsPage() {
           <CardContent>
             <div className="flex items-center justify-between gap-3">
               <div className="text-xs text-muted">
-                {nativeNotifications ? '习惯到时提醒和专注结束提醒，可通过手机系统通知显示。' : '应用内提醒始终可用；浏览器通知需要安全访问方式和授权。'}
+                {nativeNotifications ? '任务、习惯到时提醒和 Agent 作业进展，可通过手机系统通知显示。' : desktopNotifSupported() ? '任务提醒和 Agent 作业进展，可通过桌面系统通知显示。' : '应用内通知始终可用；浏览器系统通知需要安全访问方式和授权。'}
               </div>
               <Button
                 size="sm"
@@ -478,12 +480,14 @@ export default function SettingsPage() {
                     <CircleCheck className="h-3.5 w-3.5 text-[var(--success)]" /> 已授权
                   </>
                 ) : (
-                  <>{notifState === 'denied' ? nativeNotifications ? '请在 iPhone「设置 → 通知 → Axis」中允许通知。' : '通知已被禁用，请在浏览器设置中允许通知。' : notifState === 'unsupported' ? '当前 Workspace 仅支持应用内提醒。' : '尚未授权，点击按钮后可开启通知。'}</>
+                  <>{notifState === 'denied' ? nativeNotifications || desktopNotifSupported() ? '请在系统设置 → 通知 → Axis 中允许通知。' : '通知已被禁用，请在浏览器设置中允许通知。' : notifState === 'unsupported' ? '当前访问方式仅支持应用内提醒。' : '尚未授权，点击按钮后可开启通知。'}</>
                 )}
               </div>
             )}
           </CardContent>
         </Card>
+
+        <Card><CardHeader><CardTitle>提醒偏好</CardTitle></CardHeader><CardContent><NotificationSettings key={store.userId} /></CardContent></Card>
 
         {/* 数据 */}
         <Card>

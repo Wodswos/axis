@@ -11,7 +11,7 @@ import type {
 
 /** All primary keys include the owner. Callers compose writes in DB.transaction. */
 export class AgentStore {
-  constructor(private sql: DatabaseSync) {
+  constructor(private sql: DatabaseSync, private onRun?: (owner: string, run: AgentRun) => void) {
     sql.exec(`
       CREATE TABLE IF NOT EXISTS agent_runtime_records (
         owner TEXT NOT NULL, kind TEXT NOT NULL, id TEXT NOT NULL, agent_id TEXT NOT NULL DEFAULT '',
@@ -96,6 +96,14 @@ export class AgentStore {
     state: AgentRun["state"],
     fields: Partial<AgentRun> = {},
   ): AgentRun | null {
+    this.sql.exec('SAVEPOINT agent_run_state');
+    try {
+      const value = this.changeRunState(owner, messageId, state, fields);
+      this.sql.exec('RELEASE agent_run_state');
+      return value;
+    } catch (error) { this.sql.exec('ROLLBACK TO agent_run_state; RELEASE agent_run_state'); throw error; }
+  }
+  private changeRunState(owner: string, messageId: string, state: AgentRun['state'], fields: Partial<AgentRun>): AgentRun | null {
     const run = this.get<AgentRun>(owner, "run", messageId);
     if (!run) return null;
     Object.assign(run, fields, { state, updatedAt: Date.now() });
@@ -108,6 +116,7 @@ export class AgentStore {
       });
     }
     this.put(owner, "run", run);
+    this.onRun?.(owner, run);
     this.put(owner, "outbox", {
       id: run.id,
       agentId: run.agentId,

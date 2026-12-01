@@ -23,6 +23,7 @@ import { setupWorkspaceLaunch } from './workspaces/launch';
 import { setupTaskDescriptions } from './taskDescriptions';
 import { setupWorkspaceTerminal } from './workspaceTerminal';
 import { parseAgentProxy } from './agentProxy';
+import { setupNotifications } from './notifications/service';
 
 const PORT = Number(process.env.PORT ?? 30090);
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -39,6 +40,7 @@ const secureCookie = process.env.COOKIE_SECURE !== undefined ? process.env.COOKI
 const cookieOptions = { httpOnly: true, sameSite: 'Lax' as const, path: '/', secure: secureCookie };
 function currentUser(c: Context): string | null { const token = getCookie(c, COOKIE); return token ? db.getSession(token)?.user_id ?? null : null; }
 function disconnectSessions(tokens: string[]) {
+  db.notifications.revokeSessions(tokens);
   for (const token of tokens) { sync.disconnectSession(token); tmux.disconnectSession(token); workspaceTerminal.disconnectSession(token); }
 }
 function activateAccount(c: Context, userId: string, authenticated: boolean) {
@@ -261,6 +263,7 @@ const workspaces = setupWorkspaces(app, db, connections, () => sync, executionUs
 const agents = setupAgents(app, db, workspaces, () => sync, executionUser, { publicOrigin: process.env.PUBLIC_ORIGIN, readWorkspace: workspaceProfiles.read,
   readTaskRevision: descriptions.read, updateTaskDescription: descriptions.update });
 const workspaceLaunch = setupWorkspaceLaunch(app, db, workspaces, agents, executionUser, workspaceProfiles.read);
+const notifications = setupNotifications(app, db, currentUser, () => sync.notificationTasks(), DATA_DIR);
 app.all('/api/v1/*', c => c.json({ error: '接口不存在或方法不支持' }, 404));
 app.get('/healthz', (c) => c.json({ ok: true, uptime: process.uptime() }));
 if (existsSync(PUBLIC_DIR)) {
@@ -281,7 +284,7 @@ let closing = false;
 for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => {
   if (closing) return;
   closing = true;
-  workspaceLaunch.close(); agents.close(); workspaceTerminal.close(); workspaces.close(); sync.close(); tmux.close();
+  notifications.close(); workspaceLaunch.close(); agents.close(); workspaceTerminal.close(); workspaces.close(); sync.close(); tmux.close();
   server.close(() => { db.close(); process.exit(0); });
   setTimeout(() => process.exit(0), 5000).unref();
 });

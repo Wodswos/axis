@@ -5,6 +5,7 @@ import { agentPaths, agentSchemas, agentSecuritySchemes } from './agents/schema'
 import { kubernetesPaths, kubernetesSchemas } from './workspaces/kubernetesSchema';
 import { taskRevisionPaths, taskRevisionSchemas } from './taskRevisionSchema';
 import { authPaths } from './authSchema';
+import { notificationPaths } from './notifications/schema';
 import { executionRoutes } from './executionApi';
 
 const ref = (name: string) => ({ $ref: `#/components/schemas/${name}` });
@@ -19,7 +20,11 @@ const task = {
   status: { type: 'string', enum: ['inbox', 'todo', 'doing', 'done', 'archived'] }, kind: { type: 'string', enum: ['todo', 'node'], nullable: true, description: 'todo 为 TODO 任务，node 为文本节点。文本节点支持标题、正文、标签和资源，可作为叶子或包含子节点。项目通过 /projects 创建。' },
   parentId: { type: 'string', nullable: true }, order: { type: 'number' }, priority: { type: 'string', enum: ['P0', 'P1', 'P2', 'P3'], nullable: true },
   important: { type: 'boolean' }, urgent: { type: 'boolean' }, tags: { type: 'array', maxItems: 100, items: text },
-  startAt: timestamp, dueAt: timestamp, estimateMin: { type: 'number', minimum: 0 }, ...appearance,
+  startAt: timestamp, dueAt: timestamp,
+  reminders: { type: 'array', maxItems: 8, items: { oneOf: [
+    { type: 'object', required: ['id', 'kind', 'offsetMinutes'], properties: { id: { type: 'string', pattern: '^[A-Za-z0-9_-]{1,128}$' }, kind: { enum: ['start', 'due'] }, offsetMinutes: { type: 'integer', minimum: -525600, maximum: 525600 } } },
+    { type: 'object', required: ['id', 'kind', 'at'], properties: { id: { type: 'string', pattern: '^[A-Za-z0-9_-]{1,128}$' }, kind: { type: 'string', enum: ['absolute'] }, at: { type: 'integer', minimum: 1, maximum: 8640000000000000 } } },
+  ] } }, estimateMin: { type: 'number', minimum: 0 }, ...appearance,
 };
 const project = { title: task.title, notes: task.notes, order: task.order, status: { type: 'string', enum: ['todo', 'archived'] }, ...appearance };
 const cadence = { oneOf: [
@@ -99,7 +104,7 @@ for (const [method, route] of executionRoutes) {
 }
 export const openapi = {
   openapi: '3.0.3', info: { title: 'Axis Agent API', version: '1.1.0', description: '接入流程见 [Agent 使用指南](/api/guide.md)，可直接将指南 URL 提供给 Agent。在设置 → Agent API 中创建 Bearer Token。只读 Token 仅可 GET；读写 Token 可修改当前账号的任务、项目、习惯与复盘。execute Token 另可使用受管执行端点；普通 read/write 权限不变，均不授予原始终端、账号管理或其他账号权限。TODO 创建必须明确 parentId、priority 和 dueAt；结束使用 /close 原子保存文档和工单。写入持久化后实时同步到网页。时间戳使用 UTC 毫秒；打卡日期和复盘周期使用明确的 YYYY-MM-DD。每账号 240 请求/分钟，请求体最多 64 KiB。' },
-  servers: [{ url: '/' }], security: [{ bearerAuth: [] }], tags: ['任务', '项目', '习惯', '复盘', 'Workspace', 'Agents', 'Agent callbacks', '账号'].map(name => ({ name })), paths: { ...paths, ...controlPaths, ...executionApiPaths, ...kubernetesPaths, ...taskRevisionPaths, ...authPaths },
+  servers: [{ url: '/' }], security: [{ bearerAuth: [] }], tags: ['任务', '项目', '习惯', '复盘', 'Workspace', 'Agents', 'Agent callbacks', '账号', 'Notifications'].map(name => ({ name })), paths: { ...paths, ...controlPaths, ...executionApiPaths, ...kubernetesPaths, ...taskRevisionPaths, ...authPaths, ...notificationPaths },
   components: {
     securitySchemes: { ...agentSecuritySchemes, bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'ctx_…' }, executionBearer: { type: 'http', scheme: 'bearer', bearerFormat: 'ctx_…', description: '设置 → Agent API 创建「读写与执行」Token；含业务读写及列出的受管执行接口，无工具审批、终端或凭据管理权限' }, browserSession: { type: 'apiKey', in: 'cookie', name: 'cortex_session', description: '浏览器当前登录会话' }, browserAccounts: { type: 'apiKey', in: 'cookie', name: 'nexus_accounts', description: '本浏览器已验证账号的切换凭据，HttpOnly；不作为业务 API 权限' } },
     schemas: {

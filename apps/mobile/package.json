@@ -4,19 +4,23 @@
   "private": true,
   "scripts": {
     "build:web": "pnpm --filter @axis/web build --mode mobile",
-    "sync": "pnpm build:web && rm -rf www && cp -r ../web/dist www && cap sync && node scripts/configure-ios.mjs",
+    "sync": "pnpm build:web && rm -rf www && cp -r ../web/dist www && cap sync && node scripts/configure-ios.mjs && node scripts/configure-push.mjs",
     "add:ios": "cap add ios",
+    "add:android": "cap add android",
+    "open:android": "cap open android",
     "open:ios": "cap open ios",
     "dev": "cap run ios",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@capacitor/android": "^6.2.4",
     "@capacitor/app": "^6.0.1",
     "@capacitor/core": "^6.2.0",
     "@capacitor/haptics": "^6.0.1",
     "@capacitor/ios": "^6.2.0",
     "@capacitor/keyboard": "^6.0.4",
     "@capacitor/local-notifications": "^6.1.0",
+    "@capacitor/push-notifications": "^6.0.5",
     "@capacitor/share": "^6.0.2"
   },
   "devDependencies": {
