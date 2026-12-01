@@ -3,13 +3,13 @@ import { TaskAgentBadge } from '@/shared/TaskAgentBadge';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { cn, Dropdown, DropdownContent, DropdownItem, DropdownTrigger } from '@axis/ui';
-import { activeTasks, addDays, startOfWeek, dayKeyOf, WEEKDAY_ZH, isStructural, calendarDaysBetween, priorityOf, PRIORITY_ORDER } from '@axis/core';
+import { activeTasks, addDays, startOfWeek, dayKeyOf, WEEKDAY_ZH, isStructural, calendarDaysBetween, type Task, priorityOf, PRIORITY_ORDER } from '@axis/core';
 import { useAxis } from '@axis/crdt';
 import { useTaskViewData } from '../useTaskViewData';
 import { useUI } from '@/state/ui';
-import { EVENT_KIND_STYLE, PRIORITY_VAR } from '@/shared/components';
+import { EVENT_KIND_STYLE, PRIORITY_VAR, PriorityDot, taskPrioritySurface } from '@/shared/components';
 
-type CalendarItem = { id: string; taskId?: string; type: 'task' | 'event'; title: string; done: boolean; color: string; priority: number; time: number; order: number };
+type CalendarItem = { id: string; taskId?: string; task?: Task; type: 'task' | 'event'; title: string; done: boolean; color: string; priority: number; time: number; order: number };
 export function MonthView({
   date,
   onDateChange,
@@ -73,7 +73,7 @@ export function MonthView({
             title: event.title,
             done: !!event.completed,
             color: EVENT_KIND_STYLE[event.kind].color,
-            priority: linked ? PRIORITY_ORDER.indexOf(priorityOf(linked)) : 3,
+            priority: linked ? PRIORITY_ORDER.indexOf(priorityOf(linked)) : PRIORITY_ORDER.length,
             time: event.start,
             order: event.createdAt,
           });
@@ -91,6 +91,7 @@ export function MonthView({
       append(dayKeyOf((task.dueAt ?? task.startAt)!), {
         id: task.id,
         taskId: task.id,
+        task,
         type: 'task',
         title: task.title || '未命名任务',
         done: task.status === 'done',
@@ -206,21 +207,15 @@ export function MonthView({
                     if (item.type === 'task') selectTask(item.id);
                     else onDateChange(day);
                   }}
-                  className={cn('calendar-item data-[focused]:ring-2 data-[focused]:ring-[var(--accent-solid)]', item.done && 'text-muted line-through')}
+                  className={cn('calendar-item data-[focused]:ring-2 data-[focused]:ring-[var(--accent-solid)]', item.done && 'text-[var(--task-completed-text)] line-through')}
                   title={`${item.type === 'task' ? '到期任务' : '日程'} · ${item.title}`}
                   style={
                     item.type === 'event'
                       ? { background: `color-mix(in srgb, ${item.color} 9%, transparent)` }
-                      : undefined
+                      : { background: taskPrioritySurface(item.task!) }
                   }
                 >
-                  <span
-                    className={cn(
-                      'h-1.5 w-1.5 shrink-0',
-                      item.type === 'task' ? 'rounded-full' : 'rounded-[var(--radius-xs)]',
-                    )}
-                    style={{ background: item.done ? 'var(--muted-foreground)' : item.color }}
-                  />
+                  {item.type === 'task' ? <PriorityDot task={item.task!} className="!h-4 !min-w-4 !px-0.5" /> : <span className="h-1.5 w-1.5 shrink-0 rounded-[var(--radius-xs)]" style={{ background: item.done ? 'var(--task-completed-marker)' : item.color }} />}
                   <span className="min-w-0 flex-1 truncate">{item.type === 'task' ? <TaskTitle title={item.title} /> : item.title}</span>
                   {item.taskId && <TaskAgentBadge taskId={item.taskId} compact passive />}
                 </TaskTitleButton>
@@ -251,8 +246,8 @@ export function MonthView({
                         if (item.type === 'task') { openingTask.current = true; selectTask(item.id); }
                         else onDateChange(day);
                       }}>
-                        <span className={cn('mt-1.5 h-1.5 w-1.5 shrink-0', item.type === 'task' ? 'rounded-full' : 'rounded-[var(--radius-xs)]')} style={{ background: item.done ? 'var(--muted-foreground)' : item.color }} />
-                        <span className={cn('min-w-0 flex-1 break-words text-control leading-5', item.done && 'text-muted line-through')}>{item.type === 'task' ? <TaskTitle title={item.title} /> : item.title}</span>
+                        {item.task ? <PriorityDot task={item.task} /> : <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-[var(--radius-xs)]" style={{ background: item.done ? 'var(--task-completed-marker)' : item.color }} />}
+                        <span className={cn('min-w-0 flex-1 break-words text-control leading-5', item.done && 'text-[var(--task-completed-text)] line-through')}>{item.type === 'task' ? <TaskTitle title={item.title} /> : item.title}</span>
                         {item.taskId && <TaskAgentBadge taskId={item.taskId} passive />}
                         <span className="mt-0.5 shrink-0 text-micro leading-4 text-muted">{item.type === 'task' ? '任务' : '日程'}{item.done ? ' · 已完成' : ''}</span>
                       </DropdownItem>)}

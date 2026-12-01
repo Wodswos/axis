@@ -1,4 +1,4 @@
-import { activeTasks, isStructural, isTextNode, needsPriorityReview, priorityOf, startOfDay, taskContextIds, taskRange, tasksInProject, workSignals, WORK_FOCUS, TASK_FILTER_STATUSES, TASK_FILTER_PRIORITIES, type AxisData, type WorkFocus, type Task } from '@axis/core';
+import { normalizePriority, isLegacyPriority, LEGACY_PRIORITY, activeTasks, isStructural, isTextNode, needsPriorityReview, priorityOf, startOfDay, taskContextIds, taskRange, tasksInProject, workSignals, WORK_FOCUS, TASK_FILTER_STATUSES, TASK_FILTER_PRIORITIES, type AxisData, type WorkFocus, type Task } from '@axis/core';
 import { isScheduledOnlyWorkspace, readTaskWindow, taskMatchesWindow, windowEnd, type TaskWindow } from './taskWindow';
 
 export const TASK_STATUSES = TASK_FILTER_STATUSES;
@@ -9,7 +9,8 @@ export function readTaskSort(params: URLSearchParams): 'manual' | 'priority' {
 export type WorkspaceTaskFilters = { focus: WorkFocus; status: typeof TASK_STATUSES[number]; priority: typeof TASK_PRIORITIES[number]; tagId?: string };
 export function readTaskFilters(params: URLSearchParams): WorkspaceTaskFilters {
   const value = params.get('work') ?? params.get('mindFocus');
-  const status = params.get('taskStatus'), priority = params.get('taskPriority');
+  const status = params.get('taskStatus'), rawPriority = params.get('taskPriority');
+  const priority = isLegacyPriority(rawPriority) ? String(LEGACY_PRIORITY[rawPriority]) : rawPriority;
   const tagId = params.get('taskTag');
   return { focus: WORK_FOCUS.includes(value as WorkFocus) ? value as WorkFocus : 'all', status: TASK_STATUSES.includes(status as WorkspaceTaskFilters['status']) ? status as WorkspaceTaskFilters['status'] : 'all', priority: TASK_PRIORITIES.includes(priority as WorkspaceTaskFilters['priority']) ? priority as WorkspaceTaskFilters['priority'] : 'all', ...(tagId && /^[A-Za-z0-9_-]{1,128}$/.test(tagId) ? { tagId } : {}) };
 }
@@ -22,7 +23,7 @@ export function workspaceTaskDefaults(params: URLSearchParams, now = Date.now(),
     : defaultDueAt;
   return {
     status: ['todo', 'doing', 'done'].includes(filters.status) ? filters.status as Task['status'] : filters.focus === 'current' || filters.focus === 'doing' ? 'doing' : 'todo',
-    ...(filters.priority !== 'all' && filters.priority !== 'unreviewed' ? { priority: filters.priority === 'high' ? 'P1' as const : filters.priority } : {}),
+    ...(filters.priority !== 'all' && filters.priority !== 'unreviewed' ? { priority: filters.priority === 'high' ? 7 : normalizePriority(Number(filters.priority)) } : {}),
     ...(filters.tagId ? { tags: [filters.tagId] } : {}),
     ...(dueAt != null ? { startAt: startOfDay(dueAt).getTime(), dueAt } : {}),
   };
@@ -64,7 +65,7 @@ export function selectWorkspaceTasks(data: AxisData, params: URLSearchParams, no
     if (filters.status === 'todo' && (task.status === 'done' || signals.doing.has(task.id))) continue;
     if (filters.status === 'done' && task.status !== 'done') continue;
     if (filters.priority === 'unreviewed' && !needsPriorityReview(task)) continue;
-    if (filters.priority === 'high' ? !['P0', 'P1'].includes(priorityOf(task)) : !['all', 'unreviewed'].includes(filters.priority) && priorityOf(task) !== filters.priority) continue;
+    if (filters.priority === 'high' ? priorityOf(task) < 7 : !['all', 'unreviewed'].includes(filters.priority) && priorityOf(task) !== Number(filters.priority)) continue;
     if (filters.tagId && !task.tags.includes(filters.tagId)) continue;
     if (range.scope === 'undated' ? task.startAt != null || task.dueAt != null || scheduledTasks.has(task.id) : !taskMatchesWindow(task, range) && !eventTasks.has(task.id)) continue;
     if (data.settings.completedDisplay === 'hidden' && task.status === 'done') continue;

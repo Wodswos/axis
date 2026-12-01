@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { compareTaskPriority, needsPriorityReview, priorityOf, prioritySortedChildren, type Task } from '../src';
+import { normalizePriority, validateAxisData, PRIORITY_ORDER, compareTaskPriority, needsPriorityReview, priorityOf, prioritySortedChildren, type Task } from '../src';
 
 const task = (id: string, patch: Partial<Task> = {}): Task => ({ id, title: id, parentId: null, status: 'todo', ownerId: 'u', order: 0, important: false, urgent: false, tags: [], createdAt: 1, updatedAt: 1, ...patch });
 
 describe('task priority and review', () => {
   it('defaults to ordinary P3 and distinguishes a deliberate P3 choice from an unreviewed task', () => {
     const fresh = task('fresh');
-    expect(priorityOf(fresh)).toBe('P3');
+    expect(priorityOf(fresh)).toBe(1);
     expect(needsPriorityReview(fresh)).toBe(true);
     expect(needsPriorityReview(task('confirmed', { priority: 'P3' }))).toBe(false);
     expect(needsPriorityReview(task('legacy', { important: true }))).toBe(false);
-    expect(priorityOf(task('legacy', { important: true }))).toBe('P1');
+    expect(priorityOf(task('legacy', { important: true }))).toBe(7);
     expect(needsPriorityReview(task('text', { kind: 'node' }))).toBe(false);
   });
 
@@ -33,4 +33,21 @@ describe('task priority and review', () => {
     expect(prioritySortedChildren(tasks).get(null)![0]!.id).toBe('0');
     expect(prioritySortedChildren([task('a', { parentId: 'b' }), task('b', { parentId: 'a' })]).get(null)).toHaveLength(1);
   });
+});
+
+it('accepts all ten integer levels and rejects malformed priorities without clamping', () => {
+  for (const value of PRIORITY_ORDER) {
+    expect(priorityOf(task(String(value), { priority: value }))).toBe(value);
+    expect(() => validateAxisData({ tasks: [task(String(value), { priority: value })] })).not.toThrow();
+  }
+  for (const invalid of [0, 11, -1, 1.5, NaN, Infinity, '10', 'P10', {}, true]) {
+    expect(normalizePriority(invalid)).toBeUndefined();
+    expect(() => validateAxisData({ tasks: [{ ...task('invalid'), priority: invalid }] })).toThrow();
+  }
+  expect(['P0', 'P1', 'P2', 'P3'].map(normalizePriority)).toEqual([10, 7, 4, 1]);
+});
+it('sorts every level descending and keeps completed work after level 1', () => {
+  const tasks = [...PRIORITY_ORDER].reverse().map(priority => task(String(priority), { priority }));
+  tasks.unshift(task('done', { status: 'done', priority: 10 }));
+  expect(tasks.sort(compareTaskPriority).map(task => task.id)).toEqual([...PRIORITY_ORDER.map(String), 'done']);
 });

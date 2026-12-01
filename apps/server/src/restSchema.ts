@@ -14,10 +14,11 @@ const appearance = {
   mindTextColor: { type: 'string', nullable: true }, mindFontFamily: { type: 'string', nullable: true },
   mindFontSize: { type: 'integer', minimum: 10, maximum: 32, nullable: true }, mindBold: { type: 'boolean', nullable: true }, mindItalic: { type: 'boolean', nullable: true },
 };
+const priority = { oneOf: [{ type: 'integer', minimum: 1, maximum: 10 }, { type: 'string', enum: ['P0', 'P1', 'P2', 'P3'], description: '旧值兼容：P0=10、P1=7、P2=4、P3=1' }], description: '1–10 的整数，10 最高；数字优先级与 important/urgent 独立' };
 const task = {
   title: { type: 'string', minLength: 1, maxLength: 2000 }, notes: { type: 'string', maxLength: 100000 },
   status: { type: 'string', enum: ['inbox', 'todo', 'doing', 'done', 'archived'] }, kind: { type: 'string', enum: ['todo', 'node'], nullable: true, description: 'todo 为 TODO 任务，node 为文本节点。文本节点支持标题、正文、标签和资源，可作为叶子或包含子节点。项目通过 /projects 创建。' },
-  parentId: { type: 'string', nullable: true }, order: { type: 'number' }, priority: { type: 'string', enum: ['P0', 'P1', 'P2', 'P3'], nullable: true },
+  parentId: { type: 'string', nullable: true }, order: { type: 'number' }, priority: { ...priority, nullable: true },
   important: { type: 'boolean' }, urgent: { type: 'boolean' }, tags: { type: 'array', maxItems: 100, items: text },
   startAt: timestamp, dueAt: timestamp, estimateMin: { type: 'number', minimum: 0 }, ...appearance,
 };
@@ -61,7 +62,7 @@ function operation(path: string, method: string, summary: string, tag: string, s
 for (const [collection, tag, schema, properties] of [['tasks', '任务', 'Task', task], ['projects', '项目', 'Project', project], ['habits', '习惯', 'Habit', habit]] as const) {
   const base = `/api/v1/${collection}`;
   operation(base, 'get', `查询${tag}列表`, tag, ref(schema), { list: true, parameters: [...paging, includeDeleted, ...(collection !== 'habits' ? [query('q', text, '标题与备注搜索'), query('status', task.status), ...(collection === 'tasks' ? [query('projectId', text, '项目 ID，包含所有层级的后代任务')] : [])] : [])] });
-  operation(base, 'post', `创建${tag}`, tag, ref(schema), { created: true, body: collection === 'tasks' ? { oneOf: [input({ ...task, kind: { type: 'string', enum: ['node'] } }, ['title', 'kind']), input({ ...task, kind: { type: 'string', enum: ['todo'], nullable: true }, priority: { type: 'string', enum: ['P0', 'P1', 'P2', 'P3'] }, dueAt: { type: 'integer', minimum: 100000000000, maximum: 8640000000000000 } }, ['title', 'parentId', 'priority', 'dueAt'])] } : input(properties, [collection === 'habits' ? 'name' : 'title']), description: collection === 'tasks' ? 'TODO 必须明确 parentId（顶层为 null）、priority、dueAt（UTC 毫秒）；不得直接创建 done/archived。kind=node 文本节点豁免排期和优先级。未指定状态时，有父节点或文本节点为 todo，顶层 TODO 为 inbox。结束 TODO 使用 /close。' : undefined });
+  operation(base, 'post', `创建${tag}`, tag, ref(schema), { created: true, body: collection === 'tasks' ? { oneOf: [input({ ...task, kind: { type: 'string', enum: ['node'] } }, ['title', 'kind']), input({ ...task, kind: { type: 'string', enum: ['todo'], nullable: true }, priority, dueAt: { type: 'integer', minimum: 100000000000, maximum: 8640000000000000 } }, ['title', 'parentId', 'priority', 'dueAt'])] } : input(properties, [collection === 'habits' ? 'name' : 'title']), description: collection === 'tasks' ? 'TODO 必须明确 parentId（顶层为 null）、priority、dueAt（UTC 毫秒）；不得直接创建 done/archived。kind=node 文本节点豁免排期和优先级。未指定状态时，有父节点或文本节点为 todo，顶层 TODO 为 inbox。结束 TODO 使用 /close。' : undefined });
   operation(`${base}/{id}`, 'get', `读取${tag}`, tag, ref(schema), { parameters: [includeDeleted] });
   operation(`${base}/{id}`, 'patch', `修改${tag}的指定字段`, tag, ref(schema), { body: input(properties) });
   operation(`${base}/{id}`, 'delete', `软删除${tag}`, tag, ref('Deletion'), { description: collection === 'habits' ? '保留打卡历史，可恢复。' : '连同后代一起移入回收站，可恢复。' });

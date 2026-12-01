@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router';
 import { useAxis, useAxisData } from '@axis/crdt';
 import {
   activeTasks,
+  isLegacyPriority,
+  LEGACY_PRIORITY,
   dayKeyOf,
   isProject,
   newId,
@@ -238,7 +240,7 @@ export function SaveViewDialog({
                 aria-label="快捷视图任务优先级"
                 className="w-full"
                 disabled={busy}
-                value={value.taskPriority ?? 'all'}
+                value={isLegacyPriority(value.taskPriority) ? String(LEGACY_PRIORITY[value.taskPriority]) : value.taskPriority ?? 'all'}
                 onValueChange={(taskPriority) =>
                   change({ taskPriority: taskPriority as SavedTaskView['taskPriority'] })
                 }
@@ -248,10 +250,10 @@ export function SaveViewDialog({
                     priority === 'all'
                       ? '全部优先级'
                       : priority === 'high'
-                        ? '高优先级 · P0 / P1'
-                        : priority === 'unreviewed' ? '待分级 · 默认 P3' : priority,
-                  ...(/^P[0-3]$/.test(priority)
-                    ? { color: `var(--${priority.toLowerCase()})` }
+                        ? '高优先级 · 7–10 级'
+                        : priority === 'unreviewed' ? '待分级 · 默认 1 级' : priority,
+                  ...(/^(10|[1-9])$/.test(priority)
+                    ? { color: `var(--priority-${priority})` }
                     : {}),
                 }))}
               />

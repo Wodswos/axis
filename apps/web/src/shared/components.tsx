@@ -62,7 +62,7 @@ export function DueBadge({ task, now = new Date() }: { task: Task; now?: Date })
     <span
       className={cn(
         'shrink-0 text-micro',
-        overdue ? 'text-[var(--danger)]' : key === todayKey ? 'text-[var(--accent-solid)]' : 'text-muted',
+        task.status === 'done' ? 'text-[var(--task-completed-text)]' : overdue ? 'text-[var(--danger)]' : key === todayKey ? 'text-[var(--accent-solid)]' : 'text-muted',
       )}
     >
       {label}
@@ -113,64 +113,47 @@ export const EVENT_KIND_STYLE: Record<EventKind, { label: string; color: string;
   routine: { label: '例行', color: 'var(--accent-primary)', dim: 'var(--accent-surface)' },
 };
 
-/** Priority colors stay consistent across accent themes. */
-export const PRIORITY_VAR: Record<Priority, string> = {
-  P0: 'var(--p0)',
-  P1: 'var(--p1)',
-  P2: 'var(--p2)',
-  P3: 'var(--p3)',
-};
+/** Shared semantic colors for every task view. */
+export const PRIORITY_VAR = Object.fromEntries(PRIORITY_ORDER.map(p => [p, `var(--priority-${p})`])) as Record<Priority, string>;
+export function taskPriorityColor(task: Task): string {
+  return task.status === 'done' ? 'var(--task-completed-marker)' : PRIORITY_VAR[priorityOf(task)];
+}
+export function taskPrioritySurface(task: Task): string {
+  return task.status === 'done' ? 'var(--task-completed-surface)' : `var(--priority-${priorityOf(task)}-surface)`;
+}
+export function priorityText(priority: Priority): string { return `var(--priority-${priority}-text)`; }
 
 export function PriorityDot({ task, className }: { task: Task; className?: string }) {
   const p = priorityOf(task);
   const unreviewed = needsPriorityReview(task);
-  return (
-    <span
-      data-priority={p}
-      data-priority-review={unreviewed ? 'pending' : 'confirmed'}
-      className={cn('h-2 w-2 shrink-0 rounded-full border', className)}
-      style={{ borderColor: PRIORITY_VAR[p], background: unreviewed ? undefined : PRIORITY_VAR[p], opacity: task.status === 'done' ? 0.45 : 1 }}
-      title={unreviewed ? '待分级 · 默认 P3' : PRIORITY_META[p].label}
-    />
-  );
+  const done = task.status === 'done';
+  const label = `${done ? '已完成 · ' : ''}${unreviewed ? '待分级 · 默认 1 级' : `优先级 ${PRIORITY_META[p].label}`}`;
+  return <span
+    data-priority={p}
+    data-priority-review={unreviewed ? 'pending' : 'confirmed'}
+    className={cn('inline-flex h-5 min-w-6 shrink-0 items-center justify-center rounded-[var(--radius-xs)] px-1 text-micro font-medium tabular-nums', className)}
+    style={{ background: done || unreviewed ? 'var(--task-completed-surface)' : PRIORITY_VAR[p], color: done || unreviewed ? 'var(--task-completed-text)' : priorityText(p) }}
+    title={label} aria-label={label}
+  >{unreviewed ? '·' : p}</span>;
 }
 
-/** 优先级选择器:P0~P3 一段式,与四象限(重要×紧急)联动。
- *  选中项整块填充该优先级自己的颜色(而不是只描一圈边)。 */
-export function PriorityPicker({
-  value: priority,
-  onChange,
-}: {
-  value: Priority;
-  onChange: (p: Priority) => void;
+/** Explicit numbers accompany color; a two-row grid stays usable on phones. */
+export function PriorityPicker({ value, onChange, disabled = false }: {
+  value?: Priority;
+  onChange: (priority: Priority) => void;
+  disabled?: boolean;
 }) {
-  return (
-    <div className="grid grid-cols-4 gap-1.5">
-      {PRIORITY_ORDER.map((p) => {
-        const active = p === priority;
-        const color = PRIORITY_VAR[p];
-        return (
-          <button
-            key={p}
-            type="button"
-            title={PRIORITY_META[p].label}
-            onClick={() => onChange(p)}
-            className={cn(
-              'flex flex-col items-center gap-1 rounded-[var(--radius-md)] border py-1.5 transition-all',
-              active ? 'border-transparent text-inverse shadow-sm' : 'text-muted hover:text-foreground',
-            )}
-            style={active ? { background: color, borderColor: color } : { borderColor: 'var(--border)' }}
-          >
-            <span
-              className="h-1.5 w-6 rounded-full"
-              style={{ background: active ? 'var(--text-inverse)' : color }}
-            />
-            <span className="text-micro font-medium leading-none">{p}</span>
-          </button>
-        );
-      })}
+  return <div className="space-y-2">
+    <p className="text-xs text-muted">1 最低 · 10 最高</p>
+    <div className="grid grid-cols-5 gap-2" role="group" aria-label="选择优先级">
+      {[...PRIORITY_ORDER].reverse().map(p => <button key={p} type="button" disabled={disabled}
+        title={PRIORITY_META[p].label} aria-label={PRIORITY_META[p].label} aria-pressed={value === p}
+        onClick={() => onChange(p)}
+        className="priority-option flex min-h-11 items-center justify-center rounded-[var(--radius-sm)] border text-control tabular-nums"
+        style={{ background: PRIORITY_VAR[p], color: priorityText(p) }}
+      >{p}</button>)}
     </div>
-  );
+  </div>;
 }
 
 /** Shared type picker for executable TODO tasks and text content nodes. */
@@ -245,10 +228,10 @@ export function StatusBadge({ task }: { task: Task }) {
   };
   return (
     <span
-      className={cn('inline-flex shrink-0 items-center gap-1 text-micro', text[s.tone])}
+      className={cn('inline-flex shrink-0 items-center gap-1 text-micro', task.status === 'done' ? 'text-[var(--task-completed-text)]' : text[s.tone])}
       title={`状态:${s.label}(按完成/开始/截止自动判断)`}
     >
-      <span className={cn('h-1.5 w-1.5 rounded-full', dot[s.tone])} />
+      <span className={cn('h-1.5 w-1.5 rounded-full', dot[task.status === 'done' ? 'muted' : s.tone])} />
       {s.label}
     </span>
   );

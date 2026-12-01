@@ -27,8 +27,8 @@ export function TaskFilterControls() {
   const presets = [
     ['all', '全部', '全部任务，不限制日期或工作状态'],
     ['current', '推进与逾期', '已到开始时间的进行中任务，以及所有未完成的逾期任务'],
-    ['high', '高优', '集中查看未完成的 P0 / P1 任务，按优先级排列'],
-    ['unreviewed', '待分级', '尚未主动选择优先级的未完成任务，当前按 P3 处理'],
+    ['high', '高优', '集中查看未完成的 7–10 级 任务，按优先级排列'],
+    ['unreviewed', '待分级', '尚未主动选择优先级的未完成任务，当前按 1 级处理'],
     ['week', '本周', '本周有开始、截止或关联日程的任务'],
     ['overdue', '逾期', '截止时间已过且尚未完成的任务'],
   ] as const;
@@ -183,8 +183,8 @@ export function MoreTaskFilters() {
               options={TASK_PRIORITIES.map((value) => ({
                 value,
                 label:
-                  value === 'all' ? '全部优先级' : value === 'high' ? '高优先级 · P0 / P1' : value === 'unreviewed' ? '待分级 · 默认 P3' : value,
-                ...(/^P[0-3]$/.test(value) ? { color: `var(--${value.toLowerCase()})` } : {}),
+                  value === 'all' ? '全部优先级' : value === 'high' ? '高优先级 · 7–10 级' : value === 'unreviewed' ? '待分级 · 默认 1 级' : value,
+                ...(/^(10|[1-9])$/.test(value) ? { color: `var(--priority-${value})` } : {}),
               }))}
             />
           </label>
@@ -235,7 +235,7 @@ export function TaskSortControl() {
     aria-label="任务排序"
     value={readTaskSort(params)}
     className="h-8 w-28 shrink-0 text-micro"
-    options={[{ value: 'manual', label: '手动顺序' }, { value: 'priority', label: '优先级排序', description: 'P0 → P3，已完成靠后，父级随最高优先级子任务排列' }]}
+    options={[{ value: 'manual', label: '手动顺序' }, { value: 'priority', label: '优先级排序', description: '10 → 1，已完成靠后，父级随最高优先级子任务排列' }]}
     onValueChange={value => {
       const next = new URLSearchParams(window.location.search);
       if (value === 'priority') next.set('taskSort', value); else next.delete('taskSort');

@@ -19,10 +19,10 @@
 - TODO：`POST /tasks`，显式 `kind: "todo"`、`parentId`、`priority`、`dueAt`。parentId 为已核实的项目、分组文本节点或 TODO；顶层明确传 null。
 - 文档／分组：`POST /tasks`，`kind: "node"`，有标题、正文、标签，可包含子节点；不要求优先级／日期。不能为了绕过 TODO 规范把待办伪装成文档。
 
-TODO 的 priority 必须为 P0（高）、P1（重要）、P2（紧急）、P3（普通）；dueAt 必须为明确 UTC epoch **毫秒**。startAt 可选且不能晚于 dueAt。先按用户明确的时区解释自然语言，缺少必要信息时询问，不虚构日期、优先级。记录用户已提供的通用排期约定后可重复使用，不逐次重复确认。
+TODO 的 priority 必须为 1–10 的整数（10 最高）；dueAt 必须为明确 UTC epoch **毫秒**。startAt 可选且不能晚于 dueAt。先按用户明确的时区解释自然语言，缺少必要信息时询问，不虚构日期、优先级。记录用户已提供的通用排期约定后可重复使用，不逐次重复确认。
 
 ```json
-{"title":"实现导出","kind":"todo","parentId":"已核实的父节点ID","status":"todo","priority":"P1","dueAt":1796205600000,"notes":"目标、范围、验收条件"}
+{"title":"实现导出","kind":"todo","parentId":"已核实的父节点ID","status":"todo","priority":7,"dueAt":1796205600000,"notes":"目标、范围、验收条件"}
 ```
 
 示例 dueAt 是 2026-12-02 18:00 Asia/Shanghai，仅作格式演示，不能当成默认值。用户要求待办显式 todo，收集箱用 inbox；省略时顶层 TODO 默认 inbox，有父节点默认 todo。新建不能用 done/archived；文本节点转换成 TODO 也需明确 priority/dueAt。
@@ -49,3 +49,5 @@ TODO 的 priority 必须为 P0（高）、P1（重要）、P2（紧急）、P3�
 `done` 为完成，`archived` 为结束归档。响应含 data.task、data.document 和 change。文档作为 TODO 的子文本节点保存；工单追加摘要和文档链接，文档回链来源工单；这三项同事务提交。412 重读合并，已结束返回 409；成功后的幂等重放不会再生成一篇文档。
 
 直接 PATCH TODO 为 done/archived 会返回 409。此约束适用于 Agent REST 写入；网页手动操作和历史数据兼容保留。文档不会自动停止 Agent 或删除工作目录。报告回调会自动创建本轮交付文档但保留 Task 状态；若后续完成整个 Task，用 close 文档汇总各轮结论并引用已有文档。
+
+兼容旧客户端的 P0/P1/P2/P3，显示和排序对应 10/7/4/1；新写入使用数字。数字优先级与 important/urgent 独立，修改优先级不移动四象限。

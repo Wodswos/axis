@@ -35,7 +35,7 @@ export function workSignals(tasks: Task[], events: ScheduleEvent[], now: Date, w
     )
       week.add(task.id);
     if (
-      ['P0', 'P1'].includes(priorityOf(task)) &&
+      priorityOf(task) >= 7 &&
       task.startAt == null &&
       task.dueAt == null &&
       !scheduled.has(task.id)

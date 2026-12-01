@@ -88,7 +88,7 @@ export default function InboxPage() {
             ))}
 
             <div className="pt-2 text-center text-micro text-muted/60">
-              「升级为任务」后进入列表/四象限/导图 · 标题支持 #标签 !P0 ~45m @明天 语法(
+              「升级为任务」后进入列表/四象限/导图 · 标题支持 #标签 !10 ~45m @明天 语法(
               {(() => {
                 const p = parseCapture('#提示');
                 return p.tags.join('');

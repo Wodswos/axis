@@ -8,7 +8,7 @@ describe('parseCapture', () => {
   it('preserves title link labels and URL fragments while parsing metadata outside links', () => {
     const link = '[修复 #123 @today !P0](https://example.com/issue(123)#discussion)';
     const result = parseCapture(`${link} #work !P2`, NOW);
-    expect(result.title).toBe(link); expect(result.tags).toEqual(['work']); expect(result.priority).toBe('P2'); expect(result.dueAt).toBeUndefined();
+    expect(result.title).toBe(link); expect(result.tags).toEqual(['work']); expect(result.priority).toBe(4); expect(result.dueAt).toBeUndefined();
   });
   it('纯文本', () => {
     const r = parseCapture('买牛奶', NOW);
@@ -24,10 +24,10 @@ describe('parseCapture', () => {
   });
 
   it('!P0 / !P2 / ! / !!', () => {
-    expect(parseCapture('x !P0', NOW).priority).toBe('P0');
-    expect(parseCapture('x !p2', NOW).priority).toBe('P2');
-    expect(parseCapture('x !', NOW).priority).toBe('P1');
-    expect(parseCapture('x !!', NOW).priority).toBe('P0');
+    expect(parseCapture('x !P0', NOW).priority).toBe(10);
+    expect(parseCapture('x !p2', NOW).priority).toBe(4);
+    expect(parseCapture('x !', NOW).priority).toBe(7);
+    expect(parseCapture('x !!', NOW).priority).toBe(10);
   });
 
   it('~90m / ~2h 预估', () => {
@@ -81,7 +81,7 @@ describe('parseCapture', () => {
     const r = parseCapture('修复登录超时 #bug #auth !P0 ~45m @周一 @14:00', NOW);
     expect(r.title).toBe('修复登录超时');
     expect(r.tags).toEqual(['bug', 'auth']);
-    expect(r.priority).toBe('P0');
+    expect(r.priority).toBe(10);
     expect(r.estimateMin).toBe(45);
     expect(dayKeyOf(r.dueAt!)).toBe(dayKeyOf(nextWeekday(NOW, 1)));
     expect(new Date(r.dueAt!).getHours()).toBe(14);
@@ -91,4 +91,10 @@ describe('parseCapture', () => {
     const r = parseCapture('#tag !P1', NOW);
     expect(r.title).toBe(dayKeyOf(NOW));
   });
+});
+
+it('parses the ten-level numeric accelerator without consuming invalid or linked text', () => {
+  for (let priority = 1; priority <= 10; priority++) expect(parseCapture(`Task !${priority}`, NOW)).toMatchObject({ title: 'Task', priority });
+  for (const token of ['!0', '!11', '!1.5']) expect(parseCapture(`Task ${token}`, NOW)).toMatchObject({ title: `Task ${token}`, priority: undefined });
+  expect(parseCapture('[Keep !10](https://example.com) !6', NOW)).toMatchObject({ title: '[Keep !10](https://example.com)', priority: 6 });
 });

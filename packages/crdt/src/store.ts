@@ -19,6 +19,9 @@ import {
   newId,
   renumberSiblings,
   quadrantFields,
+  normalizePriority,
+  isLegacyPriority,
+  priorityOf,
   isStructural,
   isProject,
   newOrder,
@@ -437,6 +440,7 @@ export class AxisStore {
   // ---------- Tasks ----------
 
   createTask(patch: Partial<Task> & { title?: string } = {}): Task {
+    if (patch.priority != null && normalizePriority(patch.priority) === undefined) throw new Error('优先级必须为 1–10 的整数。');
     const appearance = mindAppearanceOf(patch);
     const t: number = now();
     const task: Task = {
@@ -474,6 +478,7 @@ export class AxisStore {
   }
 
   updateTask(id: string, patch: Partial<Task>): void {
+    if (patch.priority != null && normalizePriority(patch.priority) === undefined) throw new Error('优先级必须为 1–10 的整数。');
     validateMindAppearance(patch);
     const cur = this.get<Task>('tasks', id);
     if (!cur) return;
@@ -489,9 +494,9 @@ export class AxisStore {
       if (!canReparent(id, patch.parentId, buildChildrenMap(tasks))) return;
     }
     if (patch.priority) patch = { ...patch, ...quadrantFields(patch.priority) };
-    else if (patch.important !== undefined || patch.urgent !== undefined) {
-      const important = patch.important ?? cur.important, urgent = patch.urgent ?? cur.urgent;
-      patch = { ...patch, priority: important ? urgent ? 'P0' : 'P1' : urgent ? 'P2' : 'P3' };
+    else if (patch.priority === undefined && (patch.important !== undefined || patch.urgent !== undefined) && (cur.priority == null || isLegacyPriority(cur.priority))) {
+      // Freeze the old effective rank before changing quadrant flags.
+      patch = { ...patch, priority: priorityOf(cur) };
     }
     const safe = { ...patch };
     delete safe.id;

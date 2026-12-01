@@ -523,9 +523,9 @@ body::before {
   border-color: var(--accent-solid);
 }
 .task-check[aria-checked='true'] .task-check-mark {
-  background: var(--accent-solid);
-  border-color: var(--accent-solid);
-  color: var(--text-inverse);
+  background: var(--task-completed-surface);
+  border-color: var(--task-completed-marker);
+  color: var(--task-completed-text);
 }
 .calendar-month {
   --calendar-date-size: 18px;
@@ -679,3 +679,14 @@ span.task-agent-compact { height: var(--icon-small); }
 @media(max-width:1100px){.agent-context-panel{position:absolute;right:0;top:52px;bottom:0;z-index:20;max-width:90%;box-shadow:var(--shadow-md);}}
 @media(max-width:767px){.agent-reading{padding-inline:var(--node-inset);}.agent-topbar{padding-inline:var(--space-12);}.agent-composer textarea{font-size:16px;}.agent-user-message{max-width:93%;}.agent-context-panel{top:104px;max-width:100%;width:100%!important;}.agent-nav-row{min-height:44px;}}
 @media(prefers-reduced-motion:reduce){.agent-shell *{scroll-behavior:auto!important;}}
+
+/* Priority colors carry rank; the selection ring retains the theme accent. */
+.priority-option { border-color: var(--border-default); transition: border-color var(--duration-color) var(--ease-ui); }
+.priority-option:hover:not(:disabled) { border-color: var(--text-primary); }
+.priority-option:active:not(:disabled) { transform: scale(0.985); }
+.priority-option[aria-pressed='true'] { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+.priority-option:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 2px; }
+.priority-option:disabled { opacity: var(--opacity-disabled); pointer-events: none; }
+.task-priority-surface { background: var(--task-surface); }
+.task-priority-surface:hover, .task-priority-surface:focus-within { background: color-mix(in srgb, var(--task-surface), var(--bg-active)); }
+.task-priority-surface[data-selected='true'] { background: var(--accent-surface); }

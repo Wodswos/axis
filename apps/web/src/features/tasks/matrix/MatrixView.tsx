@@ -17,7 +17,7 @@ import { useTaskDomFocus } from '../useTaskDomFocus';
 import { useTaskWindow } from '../TaskWindowControls';
 import { windowDueAt } from '../taskWindow';
 import { useUI } from '@/state/ui';
-import { DueBadge, PriorityDot, StatusBadge } from '@/shared/components';
+import { DueBadge, PriorityDot, StatusBadge, TaskCheckbox, taskPrioritySurface } from '@/shared/components';
 
 // 语义色走 CSS 变量:随强调色/主题切换(mono 时自动转灰阶)
 const QUADRANT_STYLE: Record<QuadrantKey, { glow: string; chip: string }> = {
@@ -59,7 +59,7 @@ export function MatrixView() {
     const q = QUADRANTS.find((x) => overId === `q-${x.key}`);
     const task = tasks.find((t) => t.id === String(e.active.id));
     if (!q || !task) return;
-    store.setTaskPriority(task.id, quadrantToPriority(q.key));
+    store.updateTask(task.id, { important: q.important, urgent: q.urgent });
   };
 
   return (
@@ -150,6 +150,7 @@ function MatrixChip({ task, progress, focused }: { task: Task; progress: { done:
       {...attributes}
       {...listeners}
       data-task-detail-trigger
+      style={{ '--task-surface': taskPrioritySurface(task) } as React.CSSProperties}
       data-matrix-task={task.id}
       data-focused={focused || undefined}
       onClick={() => !isDragging && ui.selectTask(task.id)}
@@ -158,25 +159,15 @@ function MatrixChip({ task, progress, focused }: { task: Task; progress: { done:
         if (!isDragging) ui.openTaskMenu(task.id, e.clientX, e.clientY);
       }}
       className={cn(
-        'group flex cursor-grab touch-none items-center gap-2 rounded-[var(--radius-lg)] glass px-2.5 py-2 text-sm transition-all active:cursor-grabbing active:scale-[0.98]',
+        'task-priority-surface group flex cursor-grab touch-none items-center gap-2 rounded-[var(--radius-lg)] glass px-2.5 py-2 text-sm transition-all active:cursor-grabbing active:scale-[0.98]',
         isDragging && 'opacity-40',
-        task.status === 'done' && 'opacity-50',
+        task.status === 'done' && 'text-[var(--task-completed-text)]',
         focused && 'ring-2 ring-[var(--accent-solid)]',
       )}
     >
       <PriorityDot task={task} />
       <StatusBadge task={task} />
-      <button
-        onClick={(e) => {
-          e.stopPropagation();
-          store.toggleTaskDone(task.id);
-        }}
-        className={cn(
-          'h-4 w-4 shrink-0 rounded-full border-2 transition-colors',
-          task.status === 'done' ? 'gradient-bg border-transparent' : 'border-[var(--border-strong)] hover:border-[var(--accent-from)]',
-        )}
-        aria-label="完成"
-      />
+      <TaskCheckbox done={task.status === 'done'} onChange={() => store.toggleTaskDone(task.id)} />
       <span className={cn('min-w-0 flex-1 truncate', task.status === 'done' && 'line-through')}><TaskTitle title={task.title} /></span>
       <TaskAgentBadge taskId={task.id} compact="mobile" />
       {progress.total > 0 && (

@@ -66,23 +66,23 @@ describe('taskViewStatus(自动状态: 完成 + 时间窗推导)', () => {
   });
 });
 
-describe('优先级(P0~P3 = 四象限)', () => {
+describe('数字优先级与历史四象限兼容', () => {
   it('priorityOf:显式优先,否则由 important/urgent 推导', () => {
-    expect(priorityOf(t2({ priority: 'P1', important: true, urgent: true }))).toBe('P1');
-    expect(priorityOf(t2({ important: true, urgent: true }))).toBe('P0');
-    expect(priorityOf(t2({ important: true }))).toBe('P1');
-    expect(priorityOf(t2({ urgent: true }))).toBe('P2');
-    expect(priorityOf(t2({}))).toBe('P3');
+    expect(priorityOf(t2({ priority: 'P1', important: true, urgent: true }))).toBe(7);
+    expect(priorityOf(t2({ important: true, urgent: true }))).toBe(10);
+    expect(priorityOf(t2({ important: true }))).toBe(7);
+    expect(priorityOf(t2({ urgent: true }))).toBe(4);
+    expect(priorityOf(t2({}))).toBe(1);
   });
 
   it('quadrantToPriority 与象限一致', () => {
-    expect(quadrantToPriority('do')).toBe('P0');
-    expect(quadrantToPriority('plan')).toBe('P1');
-    expect(quadrantToPriority('delegate')).toBe('P2');
-    expect(quadrantToPriority('eliminate')).toBe('P3');
+    expect(quadrantToPriority('do')).toBe(10);
+    expect(quadrantToPriority('plan')).toBe(7);
+    expect(quadrantToPriority('delegate')).toBe(4);
+    expect(quadrantToPriority('eliminate')).toBe(1);
   });
 
-  it('PRIORITY_ORDER 为 P0→P3', () => {
-    expect(PRIORITY_ORDER).toEqual(['P0', 'P1', 'P2', 'P3']);
+  it('PRIORITY_ORDER 为 10→1', () => {
+    expect(PRIORITY_ORDER).toEqual([10, 9, 8, 7, 6, 5, 4, 3, 2, 1]);
   });
 });

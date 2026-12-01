@@ -326,3 +326,14 @@ it('persists API writes and idempotency before responding, across immediate serv
   const retry = await request('/api/v1/tasks', 'POST', { ...todo, title: 'durable before reply' }, token, key);
   expect(retry.headers.get('Idempotency-Replayed')).toBe('true'); expect((await retry.json() as any).data.id).toBe(task.id);
 });
+
+it('accepts numeric priorities end to end and preserves independent quadrant flags', async () => {
+  const created = await request('/api/v1/tasks', 'POST', { ...todo, title: 'Ten levels', priority: 10, important: false, urgent: true }).then(r => r.json()) as any;
+  expect(created.data).toMatchObject({ priority: 10, important: false, urgent: true });
+  for (let priority = 1; priority <= 10; priority++) {
+    const response = await request(`/api/v1/tasks/${created.data.id}`, 'PATCH', { priority });
+    expect(response.status).toBe(200);
+    expect((await response.json() as any).data).toMatchObject({ priority, important: false, urgent: true });
+  }
+  for (const priority of [0, 11, 1.5, '10']) expect((await request(`/api/v1/tasks/${created.data.id}`, 'PATCH', { priority })).status).toBe(400);
+});

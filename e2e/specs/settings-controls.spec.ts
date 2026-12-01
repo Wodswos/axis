@@ -93,14 +93,14 @@ test('workspace precedes notes; date drafts, keyboard calendar navigation and pr
     '11/13 · 09:30',
   );
   const priority = panel(page).getByRole('combobox', { name: '优先级', exact: true });
-  await selectValue(priority, 'P1');
-  await expectSelectValue(priority, 'P1');
+  await selectValue(priority, '7');
+  await expectSelectValue(priority, '7');
   await priority.click();
-  await expect(page.locator('[role="option"][data-value="P1"]')).toBeFocused();
+  await expect(page.locator('[role="option"][data-value="7"]')).toBeFocused();
   await page.keyboard.press('Home');
-  await expect(page.locator('[role="option"][data-value="P0"]')).toBeFocused();
+  await expect(page.locator('[role="option"][data-value="10"]')).toBeFocused();
   await page.keyboard.press('Enter');
-  await expectSelectValue(priority, 'P0');
+  await expectSelectValue(priority, '10');
   await priority.click();
   await page.screenshot({ path: testInfo.outputPath('desktop-priority-menu.png') });
   await page.keyboard.press('Escape');
@@ -108,7 +108,7 @@ test('workspace precedes notes; date drafts, keyboard calendar navigation and pr
   await expect(priority).toBeFocused();
   await page.reload();
   await openTask(page);
-  await expectSelectValue(panel(page).getByRole('combobox', { name: '优先级', exact: true }), 'P0');
+  await expectSelectValue(panel(page).getByRole('combobox', { name: '优先级', exact: true }), '10');
   await expect(panel(page).getByRole('button', { name: '开始时间', exact: true })).toContainText(
     '11/13 · 09:30',
   );
@@ -146,7 +146,7 @@ test('mobile date editor chains to the due date and Escape preserves the task an
   await expect(panel(page).getByRole('button', { name: '开始时间', exact: true })).toContainText(
     '11/11',
   );
-  await selectValue(panel(page).getByRole('combobox', { name: '优先级', exact: true }), 'P2');
+  await selectValue(panel(page).getByRole('combobox', { name: '优先级', exact: true }), '4');
   await expect(panel(page)).toBeVisible();
   await page.reload();
   await openTask(page);

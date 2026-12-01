@@ -176,14 +176,14 @@ test('calendar drafts cancel without records and create only after confirmation'
   if (browserName === 'chromium') await composeChinese(page, title, '日历中文任务');
   else await title.fill('日历中文任务');
   await draft.getByLabel('新任务所属项目').selectOption('calendar_project');
-  await draft.getByLabel('新任务优先级').selectOption('P1');
+  await draft.getByLabel('新任务优先级').selectOption('7');
   await draft.getByRole('button', { name: '创建任务', exact: true }).click();
   await expect(draft).toHaveCount(0);
   await expect(cell.getByText('日历中文任务', { exact: true })).toBeVisible();
   const data = await exported(page);
   const created = data.data.tasks.filter((item: any) => item.kind !== 'node');
   expect(created).toHaveLength(1);
-  expect(created[0]).toMatchObject({ title: '日历中文任务', parentId: 'calendar_project', priority: 'P1' });
+  expect(created[0]).toMatchObject({ title: '日历中文任务', parentId: 'calendar_project', priority: 7 });
   expect(await page.evaluate((stamp) => new Date(stamp).toLocaleDateString('sv-SE'), created[0].dueAt)).toBe(
     date,
   );
@@ -394,9 +394,9 @@ test('P2 capture and search beyond the first forty tasks', async ({ page }) => {
   await ready(page);
   await capture(page, 'P2 capture !P2');
   expect((await exported(page)).data.tasks.find((t: any) => t.title === 'P2 capture')).toMatchObject({
-    priority: 'P2',
+    priority: 4,
     important: false,
-    urgent: true,
+    urgent: false,
   });
   await seed(page, { tasks: Array.from({ length: 45 }, (_, i) => task(`task_${i}`, `search fixture ${i}`)) });
   await page.getByRole('button', { name: /搜索或执行命令/ }).click();

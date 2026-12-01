@@ -8,7 +8,9 @@ export type ID = string;
 
 /** 任务状态机: inbox → todo → done / archived */
 export type TaskStatus = 'inbox' | 'todo' | 'doing' | 'done' | 'archived';
-export type Priority = 'P0' | 'P1' | 'P2' | 'P3';
+export type Priority = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
+/** Accepted in existing documents, backups and older integrations. */
+export type LegacyPriority = 'P0' | 'P1' | 'P2' | 'P3';
 
 export interface Task extends MindAppearance {
   id: ID;
@@ -28,8 +30,8 @@ export interface Task extends MindAppearance {
   order: number; // 同级排序(数值中点法,见 order.ts)
   important: boolean;
   urgent: boolean;
-  /** 显式优先级(P0~P3);未设置时由 important/urgent 推导(见 quadrant.priorityOf) */
-  priority?: Priority | null;
+  /** 1–10，10 最高；历史 P0–P3 由 priorityOf 兼容读取。 */
+  priority?: Priority | LegacyPriority | null;
   tags: ID[];
   startAt?: number | null; // 开始时间(UTC epoch ms);空 = 由 dueAt 推当天开头(见 taskRange)
   dueAt?: number | null; // UTC epoch ms

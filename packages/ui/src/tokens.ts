@@ -11,6 +11,7 @@ export const UI_GEOMETRY = {
   gridDotSize: 1,
   edgeWidth: 1.5,
   edgeActiveWidth: 2,
+  priorityBadgeSpace: 32,
   agentBadgeHeight: 20,
   agentBadgeGap: 6,
   agentBadgeMinWidth: 96,

@@ -93,7 +93,7 @@ describe('shared workspace filters', () => {
     expect(readTaskFilters(new URLSearchParams('work=bad&taskStatus=bad&taskPriority=bad&taskTag=https://bad'))).toEqual({ focus: 'all', status: 'all', priority: 'all' });
   });
   it('new tasks inherit explicit filters and overdue dates without setting dates for all-time work', () => {
-    expect(workspaceTaskDefaults(new URLSearchParams('work=current&taskPriority=high&taskTag=tag'), now.getTime())).toMatchObject({ status: 'doing', priority: 'P1', tags: ['tag'] });
+    expect(workspaceTaskDefaults(new URLSearchParams('work=current&taskPriority=high&taskTag=tag'), now.getTime())).toMatchObject({ status: 'doing', priority: 7, tags: ['tag'] });
     expect(workspaceTaskDefaults(new URLSearchParams('work=overdue&scope=all'), now.getTime()).dueAt).toBeLessThan(now.getTime());
     expect(workspaceTaskDefaults(new URLSearchParams('scope=all'), now.getTime()).dueAt).toBeUndefined();
     expect(workspaceTaskDefaults(new URLSearchParams('work=current&taskStatus=todo'), now.getTime()).status).toBe('todo');
