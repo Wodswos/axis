@@ -122,6 +122,7 @@ export function setupAgents(
         u,
         c.req.param("id")!,
         c.req.query("before") ? Number(c.req.query("before")) : undefined,
+        c.req.query("diagnosticsBefore") !== undefined ? Number(c.req.query("diagnosticsBefore")) : undefined,
       ),
     ),
   );

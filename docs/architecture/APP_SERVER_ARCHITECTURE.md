@@ -1,6 +1,6 @@
 # Agent 通信与共享 App Server 架构
 
-更新：2026-11-28。**第 1～3 节描述当前实现；第 4～8 节是迁移目标，尚未接入线上。**
+更新：2026-12-01。**第 1～3 节描述当前实现；第 4～8 节是迁移目标，尚未接入线上。**
 
 当前 Codex Agent 已使用官方 App Server 协议。要迁移的是服务实例的共享、会话归属与多客户端接入，而不是把 tmux 输出换个名字。用户已确定：**Workspace 自动选择兼容 App Server，创建 Agent 时显示选择结果，必要时在高级选项改选。**
 
@@ -76,6 +76,16 @@ sequenceDiagram
 Agent 通过任务范围 REST 凭据读取 Task 或写回报告，是另一条业务回调链路。它不替代 App Server 会话协议。`turn` 结束不自动把 Task 标为已完成。
 
 ## 3. 故障在哪一层
+
+### 历史读取与诊断分页
+
+打开 Agent 时，浏览器通过 `GET /api/agents/:id/conversation` 读取 Axis SQLite 的 `agent_conversation` 投影，再以返回的事件高水位订阅 SSE；浏览器不直连 Codex、模型服务或 SSH。打开页面本身不发 `thread/read`，读取已保存历史不依赖远端 Agent 在线。
+
+2026-12-01 核查发现：原生 Agent 的 stderr 与对话共用最近 100 条的分页预算，前端再折叠 stderr，导致持续的模型目录超时把正文挤出首页。编译缓存 Agent 仍保存 29 条助手消息和 4 条用户消息，但当时首页 100 条全是日志。问题在分页而非历史删除。修复后原生正文和诊断各最多 100 条、各有游标；`before` / `hasMore` 对应正文，`diagnosticsBefore` / `hasMoreDiagnostics` 对应诊断。返回的 `items` 合并两页并按原序列排序。诊断区独立加载更早记录，离线缓存也分别保留正文和日志；旧 tmux 快照行为保持兼容。真实 `error` 不按 stderr 过滤，原始数据不删除。
+
+当前历史能力仍有边界：Codex Provider 只在启动／恢复时消费 `thread/resume` 返回的 turns，没有通用的原生历史对账入口；原生 `userMessage` 尚未映射，Axis 自己发送的用户消息从本地队列记录生成。因此当前产品不能承诺自动导入外部 CLI 的完整会话。宿主事件重放用于补齐 Axis 断连期间的事件，不等于多客户端共享会话。后续共享服务迁移仍需完成原生用户消息映射、稳定 ID 去重与历史对账。
+
+### 运行错误与恢复证据
 
 ```mermaid
 flowchart LR

@@ -651,7 +651,7 @@ add(
 add(
   "/api/agents/{id}/conversation",
   "get",
-  "分页读取稳定消息投影与事件高水位",
+  "独立分页读取对话与诊断日志（各最多 100 条），返回事件高水位",
   object({
     items: {
       type: "array",
@@ -669,12 +669,17 @@ add(
     sequence: { type: "integer" },
     before: { type: "integer" },
     hasMore: { type: "boolean" },
+    diagnosticsBefore: { type: "integer", description: "诊断日志的独立历史游标" },
+    hasMoreDiagnostics: { type: "boolean" },
     runs: { type: "array", items: { type: "object" } },
     messages: { type: "array", items: ref("AgentMessage") },
   }),
   undefined,
   false,
-  [{ name: "before", in: "query", schema: { type: "integer", minimum: 1 } }],
+  [
+    { name: "before", in: "query", schema: { type: "integer", minimum: 1 } },
+    { name: "diagnosticsBefore", in: "query", schema: { type: "integer", minimum: 1 } },
+  ],
 );
 add(
   "/api/agents/{id}/messages/{messageId}",

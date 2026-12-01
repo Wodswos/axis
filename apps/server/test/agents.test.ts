@@ -60,6 +60,45 @@ function setup(mode = 'normal', route = false) {
 }
 
 describe('Workspace cleanup orchestration and task hierarchy', () => {
+  it('pages conversation and diagnostic logs independently through the authenticated history API', async () => {
+    const h = setup('normal', true), agent = h.service.create(h.user, h.task, h.input());
+    await wait(() => h.service.get(h.user, agent.id).state === 'idle');
+    const append = (kind: 'assistant' | 'terminal' | 'error', text: string) => {
+      const event = h.db.appendAgentEvent(h.user, { agentId: agent.id, kind, text, createdAt: Date.now() });
+      h.db.agentRuntime.project(h.user, event);
+    };
+    for (let i = 0; i < 205; i++) append('assistant', `历史回复 ${i}`);
+    for (let i = 0; i < 250; i++) append('terminal', `日志 ${i}: failed to refresh available models: request timed out`);
+    append('error', '本次执行失败，请保留此错误');
+    const read = async (query = '') => {
+      const response = await h.app.request(`/api/agents/${agent.id}/conversation${query}`, { headers: { 'X-Test-User': h.user } });
+      expect(response.status).toBe(200);
+      return (await response.json() as any).data;
+    };
+    const first = await read();
+    expect(first.items).toHaveLength(200);
+    expect(first.items.some((i: any) => i.text === '历史回复 204')).toBe(true);
+    expect(first.items.some((i: any) => i.text === '本次执行失败，请保留此错误')).toBe(true);
+    expect(first.hasMore).toBe(true);
+    expect(first.hasMoreDiagnostics).toBe(true);
+    const content = (page: any) => page.items.filter((i: any) => i.kind !== 'terminal');
+    expect(first.before).toBe(content(first)[0].sequence);
+    const replies: any[] = content(first);
+    let page = first;
+    while (page.hasMore) { page = await read(`?before=${page.before}`); replies.unshift(...content(page)); }
+    expect(replies.filter(i => i.text.startsWith('历史回复 '))).toHaveLength(205);
+    expect(new Set(replies.map(i => i.id)).size).toBe(replies.length);
+    const logs: any[] = first.items.filter((i: any) => i.kind === 'terminal');
+    page = first;
+    while (page.hasMoreDiagnostics) { page = await read(`?diagnosticsBefore=${page.diagnosticsBefore}`); logs.unshift(...page.items.filter((i: any) => i.kind === 'terminal')); }
+    expect(logs).toHaveLength(250);
+    expect(new Set(logs.map(i => i.id)).size).toBe(250);
+    expect(logs[0].text).toContain('日志 0:');
+    for (const cursor of ['0', '-1', 'NaN', '1.5', '']) {
+      expect((await h.app.request(`/api/agents/${agent.id}/conversation?diagnosticsBefore=${cursor}`, { headers: { 'X-Test-User': h.user } })).status).toBe(400);
+    }
+    expect((await h.app.request(`/api/agents/${agent.id}/conversation?diagnosticsBefore=${first.diagnosticsBefore}`, { headers: { 'X-Test-User': h.other } })).status).toBe(404);
+  });
   it('adds root-to-task context to the prompt and exposes only the bound hierarchy', async () => {
     const h = setup('normal', true), agent = h.service.create(h.user, h.childTask, h.input({ prompt: DEFAULT_AGENT_PROMPT }));
     expect(agent.prompt).toContain('"父任务" → "子任务"');

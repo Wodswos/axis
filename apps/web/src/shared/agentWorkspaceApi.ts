@@ -62,7 +62,12 @@ export const agentWorkspaceApi = {
   cleanWorkArea: (id:string,confirmDirectory:string) => write<WorkspaceAgentView>(`/api/agents/${key(id)}/workarea`,'DELETE',{confirmDirectory}),
   cleanupPlan: (id:string) => get<{terminals?:{id:string;session:string}[];taskIds:string[];agents:{id:string;name:string;state:string;directory:string}[];git?:{dirty:boolean;unpushed:boolean};inspectionError?:string}>(`/api/workspace-environments/${key(id)}/cleanup-plan`),
   all: () => get<WorkspaceAgentView[]>('/api/agents'),
-  snapshot: (id:string,before?:number) => get<import('@axis/core').ConversationSnapshot>(`/api/agents/${key(id)}/conversation${before?`?before=${before}`:''}`),
+  snapshot: (id:string,before?:number,diagnosticsBefore?:number) => {
+    const query = new URLSearchParams();
+    if (before !== undefined) query.set('before', String(before));
+    if (diagnosticsBefore !== undefined) query.set('diagnosticsBefore', String(diagnosticsBefore));
+    return get<import('@axis/core').ConversationSnapshot>(`/api/agents/${key(id)}/conversation${query.size ? `?${query}` : ''}`);
+  },
   reconcile: (id:string,runId:string,resolution:'completed'|'cancelled') => write<unknown>(`/api/agents/${key(id)}/runs/${key(runId)}/reconcile`,'POST',{resolution}),
   queue: (id:string,messageId:string,input:{text?:string;cancel?:boolean}) => write<unknown>(`/api/agents/${key(id)}/messages/${key(messageId)}`,'PATCH',input),
   answer: (id:string,permissionId:string,answers:Record<string,string|string[]>) => write<unknown>(`/api/agents/${key(id)}/answers`,'POST',{permissionId,answers}),

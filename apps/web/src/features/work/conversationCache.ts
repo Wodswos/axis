@@ -24,14 +24,23 @@ export function cacheConversation(
   items: ConversationItem[],
 ) {
   try {
-    const compact = items.slice(-100).map((item) => ({
+    const diagnostics = items.filter(item => agent.mode !== "tmux" && item.kind === "terminal");
+    const conversation = items.filter(item => item.kind !== "status" && (agent.mode === "tmux" || item.kind !== "terminal"));
+    const keptConversation = conversation.slice(-100), keptDiagnostics = diagnostics.slice(-100);
+    const compact = [...keptConversation, ...keptDiagnostics].sort((a, b) => a.sequence - b.sequence).map((item) => ({
       ...item,
       text: item.text.slice(0, 8000),
       data: item.kind === "tool" ? { status: item.data?.status } : item.data,
     }));
     const value = JSON.stringify({
       agent,
-      snapshot: { ...snapshot, items: compact, runs: [], messages: [] },
+      snapshot: {
+        ...snapshot, items: compact, runs: [], messages: [],
+        before: keptConversation[0]?.sequence,
+        hasMore: snapshot.hasMore || conversation.length > keptConversation.length,
+        diagnosticsBefore: keptDiagnostics[0]?.sequence,
+        hasMoreDiagnostics: snapshot.hasMoreDiagnostics || diagnostics.length > keptDiagnostics.length,
+      },
       savedAt: Date.now(),
     });
     if (value.length > 700000) return;

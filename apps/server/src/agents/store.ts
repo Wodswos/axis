@@ -189,12 +189,14 @@ export class AgentStore {
     before = Number.MAX_SAFE_INTEGER,
     limit = 100,
     latestTerminalOnly = false,
+    content: "all" | "conversation" | "diagnostics" = "all",
   ): { items: ConversationItem[]; hasMore: boolean } {
     const rows = this.sql
       .prepare(
         `SELECT payload FROM agent_conversation
          WHERE owner=? AND agent_id=? AND sequence<?
            AND json_extract(payload,'$.kind') <> 'status'
+           ${content === "conversation" ? "AND json_extract(payload,'$.kind') <> 'terminal'" : content === "diagnostics" ? "AND json_extract(payload,'$.kind') = 'terminal'" : ""}
            ${
              latestTerminalOnly
                ? `AND (json_extract(payload,'$.kind') <> 'terminal' OR sequence = (

@@ -1780,10 +1780,12 @@ export class AgentService {
     );
     return this.public(userId, agent);
   }
-  snapshot(userId: string, id: string, before?: number) {
+  snapshot(userId: string, id: string, before?: number, diagnosticsBefore?: number) {
     const agent = this.record(userId, id);
     if (before !== undefined && (!Number.isSafeInteger(before) || before < 1))
       throw new WorkspaceError("历史游标无效");
+    if (diagnosticsBefore !== undefined && (!Number.isSafeInteger(diagnosticsBefore) || diagnosticsBefore < 1))
+      throw new WorkspaceError("诊断游标无效");
     if (!this.db.agentRuntime.get(userId, "migration", id)) {
       this.db.transaction(() => {
         for (const event of this.db.agentEvents<AgentEvent>(
@@ -1802,12 +1804,20 @@ export class AgentService {
       before,
       100,
       agent.mode === "tmux",
+      agent.mode === "tmux" ? "all" : "conversation",
+    );
+    // Diagnostic volume must never consume the readable conversation's page budget.
+    const diagnostics = agent.mode === "tmux" ? undefined : this.db.agentRuntime.page(
+      userId, id, diagnosticsBefore, 100, false, "diagnostics",
     );
     const sequence = this.db.agentEventBounds(userId, id).last;
     return {
       ...page,
+      items: [...page.items, ...(diagnostics?.items ?? [])].sort((a, b) => a.sequence - b.sequence),
       sequence,
       before: page.items[0]?.sequence,
+      diagnosticsBefore: diagnostics?.items[0]?.sequence,
+      hasMoreDiagnostics: diagnostics?.hasMore ?? false,
       runs: this.db.agentRuntime
         .list<
           import("../../../../packages/core/src/index").AgentRun

@@ -446,7 +446,8 @@ export function AgentThread({ id }: { id: string }) {
   const actionVersion = useRef(0),
     terminalRestored = useRef(false);
   const [queueOpen, setQueueOpen] = useState(false),
-    [olderLoading, setOlderLoading] = useState(false);
+    [olderLoading, setOlderLoading] = useState(false),
+    [diagnosticsLoading, setDiagnosticsLoading] = useState(false);
   const scroll = useRef<HTMLDivElement>(null),
     follow = useRef(true),
     composing = useRef(false),
@@ -494,7 +495,7 @@ export function AgentThread({ id }: { id: string }) {
         clearTimeout(runTimer);
         runTimer = setTimeout(() => {
           void agentWorkspaceApi.snapshot(id).then(page => {
-            if (current()) setSnapshot(old => old && old.sequence > page.sequence ? old : { ...old, ...page, items: old?.items ?? page.items, hasMore: old?.hasMore ?? page.hasMore, before: old?.before ?? page.before });
+            if (current()) setSnapshot(old => old && old.sequence > page.sequence ? old : { ...old, ...page, items: old?.items ?? page.items, hasMore: old?.hasMore ?? page.hasMore, before: old?.before ?? page.before, diagnosticsBefore: old?.diagnosticsBefore ?? page.diagnosticsBefore, hasMoreDiagnostics: old?.hasMoreDiagnostics ?? page.hasMoreDiagnostics });
           }).catch(() => {});
         }, 80);
       }
@@ -645,7 +646,7 @@ export function AgentThread({ id }: { id: string }) {
         ]);
         if (active()) {
           setAgent(next);
-          setSnapshot(page);
+          setSnapshot(old => ({ ...page, before: old?.before ?? page.before, hasMore: old?.hasMore ?? page.hasMore, diagnosticsBefore: old?.diagnosticsBefore ?? page.diagnosticsBefore, hasMoreDiagnostics: old?.hasMoreDiagnostics ?? page.hasMoreDiagnostics }));
         }
       }
     } catch (e) {
@@ -708,13 +709,15 @@ export function AgentThread({ id }: { id: string }) {
           ...page,
           runs: old?.runs ?? page.runs,
           messages: old?.messages ?? page.messages,
+          diagnosticsBefore: old?.diagnosticsBefore ?? page.diagnosticsBefore,
+          hasMoreDiagnostics: old?.hasMoreDiagnostics ?? page.hasMoreDiagnostics,
         }));
         setItems((old) => [
           ...page.items.filter(
             (item) => !old.some((value) => value.id === item.id),
           ),
           ...old,
-        ]);
+        ].sort((a, b) => a.sequence - b.sequence));
         requestAnimationFrame(() => {
           if (element) element.scrollTop += element.scrollHeight - height;
         });
@@ -723,6 +726,24 @@ export function AgentThread({ id }: { id: string }) {
       if (active()) setError(e instanceof Error ? e.message : "历史读取失败");
     } finally {
       if (active()) setOlderLoading(false);
+    }
+  };
+  const olderDiagnostics = async () => {
+    if (!snapshot?.diagnosticsBefore || diagnosticsLoading) return;
+    setDiagnosticsLoading(true);
+    try {
+      const page = await agentWorkspaceApi.snapshot(id, undefined, snapshot.diagnosticsBefore);
+      if (active()) {
+        setSnapshot(old => old && ({ ...old, diagnosticsBefore: page.diagnosticsBefore, hasMoreDiagnostics: page.hasMoreDiagnostics }));
+        setItems(old => [
+          ...old,
+          ...page.items.filter(item => item.kind === "terminal" && !old.some(value => value.id === item.id)),
+        ].sort((a, b) => a.sequence - b.sequence));
+      }
+    } catch (e) {
+      if (active()) setError(e instanceof Error ? e.message : "诊断记录读取失败");
+    } finally {
+      if (active()) setDiagnosticsLoading(false);
     }
   };
   const openTerminal = () =>
@@ -936,7 +957,7 @@ export function AgentThread({ id }: { id: string }) {
                 </div>
               ))}
               {diagnostics.length > 0 && <details className="agent-tool">
-                <summary>诊断记录 · {diagnostics.length} 条</summary>
+                <summary>诊断记录 · {diagnostics.length} 条{snapshot?.hasMoreDiagnostics ? "（可加载更早记录）" : ""}</summary>
                 <p className="px-3 py-2 text-xs leading-5 text-muted">已保存的日志，不代表当前故障；当前状态见会话顶部，最近执行失败会在输入框上方提示。</p>
                 <div className="max-h-72 space-y-2 overflow-y-auto p-2">{groupAgentDiagnostics(diagnostics).map(group => <details key={group.key} className="agent-tool">
                   <summary>{group.title}{group.items.length > 1 ? ` · ${group.items.length} 次` : ''}</summary>
@@ -944,6 +965,9 @@ export function AgentThread({ id }: { id: string }) {
                   {group.hint && <p className="px-3 py-2 text-xs leading-5 text-muted">{group.hint}</p>}
                   {group.items.map(item => <div key={item.id}><time className="block px-3 pt-2 text-micro text-muted" dateTime={new Date(item.createdAt).toISOString()}>{new Date(item.createdAt).toLocaleString()}</time><pre>{agentDiagnostic(item.text).log}</pre></div>)}
                 </details>)}</div>
+                {snapshot?.hasMoreDiagnostics && <Button variant="ghost" className="m-2" disabled={diagnosticsLoading} onClick={() => void olderDiagnostics()}>
+                  {diagnosticsLoading ? "正在读取诊断记录…" : "加载更早的诊断记录"}
+                </Button>}
               </details>}
               {visibleItems.length === 0 && (
                 <p className="py-10 text-center text-sm text-muted">

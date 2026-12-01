@@ -78,6 +78,9 @@ export interface ConversationSnapshot {
   sequence: number;
   before?: number;
   hasMore: boolean;
+  /** Native diagnostic logs have an independent page budget and cursor. */
+  diagnosticsBefore?: number;
+  hasMoreDiagnostics?: boolean;
   runs: AgentRun[];
   messages: import("./agentWorkspace").AgentMessage[];
 }
