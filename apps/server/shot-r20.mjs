@@ -4,7 +4,7 @@ import { execSync } from 'node:child_process';
 const require = createRequire(new URL('.', import.meta.url));
 const WebSocket = require('ws');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const hostSSH = (cmd) => { try { return execSync(`docker exec cortex ssh -o ConnectTimeout=5 -o StrictHostKeyChecking=no wuzh@172.19.0.1 ${JSON.stringify(cmd)}`, { encoding: 'utf8' }).trim(); } catch { return ''; } };
+const hostSSH = (cmd) => { try { return execSync(`docker exec axis ssh -o ConnectTimeout=5 -o StrictHostKeyChecking=no wuzh@172.19.0.1 ${JSON.stringify(cmd)}`, { encoding: 'utf8' }).trim(); } catch { return ''; } };
 
 for (const t of await (await fetch('http://127.0.0.1:9222/json/list')).json()) {
   if (t.type === 'page') await fetch(`http://127.0.0.1:9222/json/close/${t.id}`).catch(() => {});
@@ -40,7 +40,7 @@ await nav('http://127.0.0.1:30090/tasks');
 await evalJS(`(async () => {
   if (navigator.serviceWorker) for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
   if (window.caches) for (const k of await caches.keys()) await caches.delete(k);
-  await indexedDB.databases().then(dbs => Promise.all(dbs.filter(d => d.name && d.name.startsWith('cortex:')).map(d => new Promise(r => { const q = indexedDB.deleteDatabase(d.name); q.onsuccess = q.onerror = q.onblocked = r; }))));
+  await indexedDB.databases().then(dbs => Promise.all(dbs.filter(d => d.name && d.name.startsWith('axis:')).map(d => new Promise(r => { const q = indexedDB.deleteDatabase(d.name); q.onsuccess = q.onerror = q.onblocked = r; }))));
   return 1;
 })()`);
 await nav('http://127.0.0.1:30090/settings');

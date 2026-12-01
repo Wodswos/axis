@@ -1,12 +1,12 @@
 import { useMemo } from 'react';
 import { useSearchParams } from 'react-router';
-import { useNexusData } from '@nexus/crdt';
+import { useAxisData } from '@axis/crdt';
 import { useTaskWindow } from './TaskWindowControls';
 import { selectWorkspaceTasks } from './taskFilters';
 
 /** Shared project boundary for task views; unrelated personal events stay in the global calendar. */
 export function useTaskViewData(options?: { window?: boolean; ancestors?: boolean; context?: boolean }) {
-  const data = useNexusData();
+  const data = useAxisData();
   const [params] = useSearchParams();
   const { range, now } = useTaskWindow();
   const { scope, start, days } = range;

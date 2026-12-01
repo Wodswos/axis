@@ -2,7 +2,7 @@ import { TaskTitle, TaskTitleButton } from '@/shared/TaskTitle';
 import { TaskAgentBadge } from '@/shared/TaskAgentBadge';
 import React, { useMemo, useEffect, useRef } from 'react';
 import { Clock } from 'lucide-react';
-import { cn } from '@nexus/ui';
+import { cn } from '@axis/ui';
 import {
   addDays,
   startOfWeek,
@@ -14,7 +14,7 @@ import {
   activeTasks,
   isStructural,
   compareTaskPriority,
-} from '@nexus/core';
+} from '@axis/core';
 import { useTaskViewData } from '../useTaskViewData';
 import { useUI } from '@/state/ui';
 import { EVENT_KIND_STYLE } from '@/shared/components';

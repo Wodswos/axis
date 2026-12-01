@@ -8,10 +8,10 @@ import { shellQuote as q } from '../src/connections';
 const paths: string[] = [];
 afterEach(() => { for (const path of paths.splice(0)) rmSync(path, { recursive: true, force: true }); });
 function fixture() {
-  const home = mkdtempSync(join(tmpdir(), 'nexus-agent-path-')); paths.push(home);
+  const home = mkdtempSync(join(tmpdir(), 'axis-agent-path-')); paths.push(home);
   const nvm = join(home, '.nvm'), bin = join(nvm, 'versions/node/fixture/bin'); mkdirSync(bin, { recursive: true });
   writeFileSync(join(bin, 'node'), '#!/bin/sh\nprintf node-fixture\n', { mode: 0o700 });
-  writeFileSync(join(bin, 'nexus-fixture-cli'), '#!/bin/sh\nnode\nprintf ":%s" "$1"\n', { mode: 0o700 });
+  writeFileSync(join(bin, 'axis-fixture-cli'), '#!/bin/sh\nnode\nprintf ":%s" "$1"\n', { mode: 0o700 });
   const marker = join(home, 'must-not-install');
   writeFileSync(join(nvm, 'nvm.sh'), `nvm() { if [ "$1 $2" = 'which default' ]; then printf '%s\\n' ${q(join(bin, 'node'))}; else touch ${q(marker)}; return 1; fi; }\n`);
   const env = { HOME: home, NVM_DIR: nvm, PATH: '/usr/bin:/bin', LANG: 'C.UTF-8' };
@@ -21,7 +21,7 @@ function fixture() {
 describe('Agent non-interactive runtime environment', () => {
   it('finds an installed NVM CLI and its node interpreter without installing or changing aliases', () => {
     const f = fixture(), source = readFileSync(join(f.nvm, 'nvm.sh'), 'utf8');
-    const result = f.run(agentLoginCommand('nexus-fixture-cli hello'));
+    const result = f.run(agentLoginCommand('axis-fixture-cli hello'));
     expect(result.status, result.stderr).toBe(0);
     expect(result.stdout).toBe('node-fixture:hello');
     expect(existsSync(f.marker)).toBe(false);
@@ -37,7 +37,7 @@ describe('Agent non-interactive runtime environment', () => {
     const f = fixture();
     const result = f.run(agentLoginCommand("printf first; printf '%s' ' $(not-a-command)'"));
     expect(result.status, result.stderr).toBe(0); expect(result.stdout).toBe('first $(not-a-command)');
-    const missing = f.run(agentLoginCommand('nexus-uninstalled-cli'));
-    expect(missing.status).toBe(127); expect(missing.stderr).toContain('nexus-uninstalled-cli');
+    const missing = f.run(agentLoginCommand('axis-uninstalled-cli'));
+    expect(missing.status).toBe(127); expect(missing.stderr).toContain('axis-uninstalled-cli');
   });
 });

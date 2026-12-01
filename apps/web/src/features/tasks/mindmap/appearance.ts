@@ -1,6 +1,6 @@
-import { type MindColor, type MindFont, type Task } from '@nexus/core';
+import { type MindColor, type MindFont, type Task } from '@axis/core';
 import type { CSSProperties } from 'react';
-import { UI_GEOMETRY } from '@nexus/ui';
+import { UI_GEOMETRY } from '@axis/ui';
 
 export const DEFAULT_MIND_FONT: MindFont = 'sans';
 

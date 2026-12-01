@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { useNexusData } from '@nexus/crdt';
-import type { Task } from '@nexus/core';
+import { useAxisData } from '@axis/crdt';
+import type { Task } from '@axis/core';
 import { taskViewHref, type TaskDestination } from '@/features/tasks/taskNavigation';
 import { TASK_VIEWS } from '@/features/tasks/viewOptions';
 
@@ -20,7 +20,7 @@ export function TaskViewLinks({
   beforeNavigate: () => Promise<void>;
   onNavigate: () => void;
 }) {
-  const data = useNexusData();
+  const data = useAxisData();
   const navigate = useNavigate();
   const latest = useRef(task.id);
   latest.current = task.id;

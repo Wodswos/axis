@@ -1,6 +1,6 @@
 import React, { forwardRef, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import { Plus, X, MoreHorizontal, ChevronRight, Folder, FileText, Settings2 } from 'lucide-react';
-import { cn, SheetTitle, SelectField } from '@nexus/ui';
+import { cn, SheetTitle, SelectField } from '@axis/ui';
 import {
   type Task,
   ancestorsOf,
@@ -10,8 +10,8 @@ import {
   priorityOf,
   needsPriorityReview,
   type Priority,
-} from '@nexus/core';
-import { useNexus, useNexusData } from '@nexus/crdt';
+} from '@axis/core';
+import { useAxis, useAxisData } from '@axis/crdt';
 import { useUI } from '@/state/ui';
 import { TaskCheckbox, DateTimeField } from './components';
 import { isComposing } from './ime';
@@ -23,7 +23,7 @@ import { NodeWorkspace } from './NodeWorkspace';
 import { TaskDescription } from './TaskDescription';
 import { WorkspaceConfiguration } from './WorkspaceConfiguration';
 import { TaskTitle, TaskTitleButton } from './TaskTitle';
-import { parseTaskTitle } from '@nexus/core';
+import { parseTaskTitle } from '@axis/core';
 import { pasteTaskTitle } from './taskTitlePaste';
 
 export interface TaskInspectorHandle {
@@ -44,8 +44,8 @@ export const TaskInspector = forwardRef<TaskInspectorHandle, Props>(function Tas
   { task: selectedTask, onAddChild, onClose, onSelectTask, position, docked, embedded },
   ref,
 ) {
-  const data = useNexusData(),
-    store = useNexus();
+  const data = useAxisData(),
+    store = useAxis();
   const globalSelect = useUI((state) => state.selectTask);
   const selectTask = onSelectTask ?? globalSelect;
   const task = selectedTask

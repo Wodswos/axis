@@ -10,12 +10,12 @@ process.env.TZ = timezoneId;
 
 // Inherited by the server, global setup and workers, including replacement workers.
 // Only test fixtures can access this directory; no seeding endpoint is exposed.
-process.env.NEXUS_E2E_DATA_DIR ??= mkdtempSync(join(tmpdir(), 'nexus-e2e-'));
+process.env.AXIS_E2E_DATA_DIR ??= mkdtempSync(join(tmpdir(), 'axis-e2e-'));
 
 /**
  * E2E:跑在「真栈」上 —— 先起 server(含静态 web 构建产物),Playwright 直接打它。
  * 前置:pnpm build(web + server 已构建)。
- * 跑法:pnpm --filter @nexus/e2e e2e
+ * 跑法:pnpm --filter @axis/e2e e2e
  */
 export default defineConfig({
   testDir: './specs',

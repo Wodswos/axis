@@ -39,7 +39,7 @@ Task 详情直接提供「创建 Workspace 模板」「创建 Workspace」，Age
 - local：从已有本地 Git 仓库创建新 worktree，不切换源工作目录的分支，不修改源工作文件。Git 自身会更新共享仓库中的 worktree 元数据。
 - Linux 独立用户：本地源先复制到该实例私有 Git 仓库，再建立工作树，避免不同 UID 共享可写 Git 元数据。
 
-目录显示实际执行环境中的绝对路径，不是 Nexus 服务器上的同名目录。新 SSH 环境的默认目录与源 Git 仓库解耦：
+目录显示实际执行环境中的绝对路径，不是 Axis 服务器上的同名目录。新 SSH 环境的默认目录与源 Git 仓库解耦：
 
 ```text
 $HOME/.local/share/nexus/workspaces/<environment-id>/
@@ -60,13 +60,13 @@ Linux 独立用户默认使用 `/var/lib/nexus/workspaces/<environment-id>/data/
 | Docker | 经 SSH 控制的容器和持久 volume | Docker 主机、镜像、存储及凭据引用 |
 | Kubernetes | API 或 SSH/kubectl 控制的 Pod 与 PVC | namespace、镜像、PVC 权限、exec、TLS；无常驻 Runner |
 
-模板可运行能力检测；安装检测或 ACP 握手不代表模型认证成功。Nexus 必须能连到执行目标，Agent 也需要能访问上下文 URL。
+模板可运行能力检测；安装检测或 ACP 握手不代表模型认证成功。Axis 必须能连到执行目标，Agent 也需要能访问上下文 URL。
 
 Linux 独立用户由系统分配 UID，通过 `prlimit --nproc` 限制该 UID 的进程数，默认 256；当前不提供 CPU／内存配额或自定义 runUser，填写这些字段会拒绝创建。Docker 支持 CPU、内存、用户与进程数上限；Kubernetes 支持 CPU、内存和 UID/GID，进程数限制需由集群策略实现。SSH + tmux 不建立资源配额。Linux 持久父目录及祖先必须归 root 且不可被普通用户写入，管理连接需要非交互 sudo。
 
 「停止运行」保留工作数据；Docker stop 容器，Pod 释放计算并保留 PVC，恢复时重建 Pod。SSH 停止受管 tmux；Linux 停止受管用户进程。恢复进程内存或模型会话取决于具体 Agent，不把重新创建环境说成完整会话恢复。
 
-「归档」只收起环境记录。「销毁实例」和「删除工作数据」分开。删除数据核对归属并检查未提交／未推送修改；强制放弃数据是独立明确操作。关联的外部实例只解除关联，Nexus 不删除其资源和数据。
+「归档」只收起环境记录。「销毁实例」和「删除工作数据」分开。删除数据核对归属并检查未提交／未推送修改；强制放弃数据是独立明确操作。关联的外部实例只解除关联，Axis 不删除其资源和数据。
 
 旧无卷 Docker 可停止并保留原容器；旧无 PVC Pod 不允许用停止操作隐式删除数据。Linux 用户记录 UID 与受管目录账本，不重用遗失用户的旧数据；不对任意已有账户执行 userdel -r。
 
@@ -82,19 +82,19 @@ tmux 和 worktree 是会话与工作目录组织，不是跨账号安全隔离�
 
 提供通用 ACP、自定义终端命令及常见 CLI 的启动预设，界面明确区分“预设”和“已验证安装／握手”。没有把未经实机验证的产品标成认证兼容。
 
-ACP v1 展示文本、工具、计划与权限请求。Agent 需要自行提供远端文件和终端工具；Nexus 不向协议客户端承诺未提供的 fs/terminal 能力。对话使用可恢复游标的 SSE，必要时回退到增量读取。持久事件通过 agent-event 推进游标，agent-state 更新状态快照；浏览器传 after 或 Last-Event-ID 恢复。每账号最多 16 个订阅，全服务最多 128 个，失效的网页登录会话不能继续订阅。
+ACP v1 展示文本、工具、计划与权限请求。Agent 需要自行提供远端文件和终端工具；Axis 不向协议客户端承诺未提供的 fs/terminal 能力。对话使用可恢复游标的 SSE，必要时回退到增量读取。持久事件通过 agent-event 推进游标，agent-state 更新状态快照；浏览器传 after 或 Last-Event-ID 恢复。每账号最多 16 个订阅，全服务最多 128 个，失效的网页登录会话不能继续订阅。
 
-tmux 支持启动新 CLI 或关联已有 pane。Nexus 消息作为文字送到指定 TUI，使用 tmux buffer/bracketed paste，保留中文与原始换行，粘贴结束后再发送 Enter。投递前及按 Enter 前核对 pane PID 和 tmux server PID；已有 Agent 退回 shell 时拒绝自动发送工作指令。投递成功只代表输入成功，不代表任务完成。
+tmux 支持启动新 CLI 或关联已有 pane。Axis 消息作为文字送到指定 TUI，使用 tmux buffer/bracketed paste，保留中文与原始换行，粘贴结束后再发送 Enter。投递前及按 Enter 前核对 pane PID 和 tmux server PID；已有 Agent 退回 shell 时拒绝自动发送工作指令。投递成功只代表输入成功，不代表任务完成。
 
-tmux Agent 工作台默认显示「终端会话」：xterm 持续显示同一 pane 的原生 TUI，屏幕重绘更新原位置，支持直接键盘交互；Esc 交给终端，不关闭工作台。「工作记录」显示 Nexus 消息、状态和报告，旧版本保存的整屏快照只展示最近一份，启动失败诊断保留。ACP 继续使用结构化对话。
+tmux Agent 工作台默认显示「终端会话」：xterm 持续显示同一 pane 的原生 TUI，屏幕重绘更新原位置，支持直接键盘交互；Esc 交给终端，不关闭工作台。「工作记录」显示 Axis 消息、状态和报告，旧版本保存的整屏快照只展示最近一份，启动失败诊断保留。ACP 继续使用结构化对话。
 
 各运行方式提供完整终端入口，打开时暂时移除内嵌终端，避免同页重复连接。浏览器通过一次性网页登录票据连接 `/api/workspace-terminal/attach` 指定环境／pane；关闭只 detach。尺寸稳定 750ms 后按需重新连接，远端会话保留。短暂网络中断按 2、4、8、16、30 秒退避重连，最多五次；连续连接 30 秒后重置次数。重连只附着原 pane，不重发 Prompt、不重新启动 CLI；身份／归属失效不自动重试。每账号最多 4 个终端连接，全服务最多 32 个，网页会话结束会断开终端。终端使用 WebSocket，结构化对话使用 SSE；直接终端交互不会自动生成结构化工具与验收状态。
 
 后台不再定时抓取和持久化终端画面，仅每 30 秒检查 pane 存活和进程身份。SSH reset 等暂时检查失败按 60、120 秒退避，保留 Agent 执行凭据和状态；明确退出或身份变化时才标记断开。
 
-已经就绪的 tmux Agent 跨 Nexus 服务重启保留状态与有效凭据，启动后先校验原 pane 身份，再恢复监测；不启动新 CLI、不重投已送达或状态不明的消息。恢复原 pane 复用有效的凭据文件，文件更新采用原子替换。停止 Agent、进程退出或身份变化仍撤销凭据；ACP 随传输关闭的原有撤销和显式恢复流程不变。执行凭据按有效请求续期，连续七天不使用后过期。默认 Prompt 和指南要求请求前读取凭据文件，401 时重新读取并以原请求 ID 重试一次，仍失败才提示恢复连接。
+已经就绪的 tmux Agent 跨 Axis 服务重启保留状态与有效凭据，启动后先校验原 pane 身份，再恢复监测；不启动新 CLI、不重投已送达或状态不明的消息。恢复原 pane 复用有效的凭据文件，文件更新采用原子替换。停止 Agent、进程退出或身份变化仍撤销凭据；ACP 随传输关闭的原有撤销和显式恢复流程不变。执行凭据按有效请求续期，连续七天不使用后过期。默认 Prompt 和指南要求请求前读取凭据文件，401 时重新读取并以原请求 ID 重试一次，仍失败才提示恢复连接。
 
-渲染依赖分工：原生终端采用 MIT 开源 xterm.js；Nexus 自行实现 tmux／SSH 桥接、账号权限、生命周期和工作记录。结构化聊天可评估 MIT 开源 assistant-ui，但需要先把 Agent 协议事件映射成消息、工具调用和审批状态；聊天组件不能直接把任意 TUI 输出可靠地转换为结构化会话。
+渲染依赖分工：原生终端采用 MIT 开源 xterm.js；Axis 自行实现 tmux／SSH 桥接、账号权限、生命周期和工作记录。结构化聊天可评估 MIT 开源 assistant-ui，但需要先把 Agent 协议事件映射成消息、工具调用和审批状态；聊天组件不能直接把任意 TUI 输出可靠地转换为结构化会话。
 
 ## 每轮推进与验收
 
@@ -113,7 +113,7 @@ Agent 用带 roundId 的报告交付本轮。报告默认独立保存，不无�
 
 「中止执行」取消当前调用和待发消息，保留当前轮次以便恢复续做。「放弃本轮」调用 `POST /api/agents/{id}/rounds/{roundId}/cancel`，取消执行和待发消息并设为 cancelled，保留代码、历史及 Task 状态；随后可明确开始新轮。消息本身不隐式创建新轮，已验收或已放弃的轮次不再接收普通追加指令。断线／停止的 Agent 先恢复连接，再开始新轮。
 
-默认 Prompt 要求复杂任务经讨论确认后先通过正文 CAS 保留设计思路，再按最新说明执行。代码实现／交付轮次默认执行必要验证、提交、推送独立分支和创建／更新 PR，用户本轮限制优先，不自动合并 PR；纯讨论轮不扩大到代码实现。PR 由远端 Agent 使用已配置的 Git/GitHub 工具完成，Nexus 注入基准／目标分支并记录真实产物链接。Nexus 任务 Token 不等于 GitHub 凭据，缺少权限、安装或远端连接时应显示实际受阻，不能伪造交付成功。
+默认 Prompt 要求复杂任务经讨论确认后先通过正文 CAS 保留设计思路，再按最新说明执行。代码实现／交付轮次默认执行必要验证、提交、推送独立分支和创建／更新 PR，用户本轮限制优先，不自动合并 PR；纯讨论轮不扩大到代码实现。PR 由远端 Agent 使用已配置的 Git/GitHub 工具完成，Axis 注入基准／目标分支并记录真实产物链接。Axis 任务 Token 不等于 GitHub 凭据，缺少权限、安装或远端连接时应显示实际受阻，不能伪造交付成功。
 
 ## 正文与版本
 
@@ -135,7 +135,7 @@ Agent 用带 roundId 的报告交付本轮。报告默认独立保存，不无�
 
 持久化工作根目录默认只读展示，点击铅笔进入编辑，支持恢复默认。SSH 默认使用执行用户的 `$HOME/.local/share/nexus/workspaces`，Linux 独立用户使用 `/var/lib/nexus/workspaces`，Docker／Pod 使用 `/workspace`；实例继续在根目录下按 ID 隔离。旧配置的显式根目录／目录按实际后端规则展示和保留。
 
-Prompt 仅在 Agent 创建表单编辑，切换 Workspace 或模板不改变已生成或编辑的指令。服务端未收到 prompt 时使用 Nexus 的默认任务指令。历史 `promptTemplate` 数据保留，API 标记为 deprecated，不再作为新 Agent 的默认 Prompt。已创建 Agent 的 Prompt 和会话不改写。
+Prompt 仅在 Agent 创建表单编辑，切换 Workspace 或模板不改变已生成或编辑的指令。服务端未收到 prompt 时使用 Axis 的默认任务指令。历史 `promptTemplate` 数据保留，API 标记为 deprecated，不再作为新 Agent 的默认 Prompt。已创建 Agent 的 Prompt 和会话不改写。
 
 模板不预选 tmux 会话。复用实例时，用户在实例或 Agent 的关联已有 pane 入口选择实际目标；新建 Workspace 自动创建自己的 tmux 会话。
 
@@ -160,13 +160,13 @@ tmux Agent 的窗口先设置归属与退出保留，再运行启动命令。启
 目标：默认展示结构化对话、流式回复、工具卡片与审批；完整终端是可单独打开的辅助视图。
 当前 tmux 集成的连续终端与工作记录不等于完整的原生 Codex 对话历史。
 
-推荐分层：assistant-ui 等聊天组件 → Nexus 按账号鉴权的会话／事件接口 → ACP 或原生协议适配器 → 远端 Harness。
-前端不直接连接 SSH／stdio，不保存模型或 Nexus 执行凭据。Nexus 负责持久事件、游标、重连、审批归属和能力协商。
+推荐分层：assistant-ui 等聊天组件 → Axis 按账号鉴权的会话／事件接口 → ACP 或原生协议适配器 → 远端 Harness。
+前端不直接连接 SSH／stdio，不保存模型或 Axis 执行凭据。Axis 负责持久事件、游标、重连、审批归属和能力协商。
 ACP 是 Agent Client Protocol，不是聊天 UI；AG-UI 是另一种面向应用交互的事件协议，二者不能直接互换。
 
 - Codex：[codex-acp](https://github.com/agentclientprotocol/codex-acp) 将 ACP 转为 Codex App Server；若要求完整原生能力，可单独使用官方 app-server 适配器。
 - Claude Code：[claude-agent-acp](https://github.com/agentclientprotocol/claude-agent-acp) 基于 Claude Agent SDK；不是解析任意 tmux TUI 文本。
-- DeepSeek Harness：[官方 ACP profile](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/bundle/acp-app/README.md) 使用 `dsh --profile acp`。其 resume 不回放历史，Nexus 需要自行保存事件。
+- DeepSeek Harness：[官方 ACP profile](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/bundle/acp-app/README.md) 使用 `dsh --profile acp`。其 resume 不回放历史，Axis 需要自行保存事件。
 
 各 Harness 的历史、模型选项、权限和扩展不同，应在 UI 中按协商能力显示，不承诺统一协议覆盖全部原生功能。
 [Codex 官方平台说明](https://developers.openai.com/blog/codex-as-a-platform)明确 CLI、App Server、SDK 开源；模型与托管服务的使用授权仍单独计算。

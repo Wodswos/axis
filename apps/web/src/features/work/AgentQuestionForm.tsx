@@ -1,6 +1,6 @@
 import React, { useState } from "react";
-import { Button } from "@nexus/ui";
-import type { AgentQuestion } from "@nexus/core";
+import { Button } from "@axis/ui";
+import type { AgentQuestion } from "@axis/core";
 
 export function AgentQuestionForm({
   questions,

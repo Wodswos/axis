@@ -52,8 +52,8 @@ export function gitPreparationLines(environment: WorkspaceEnvironment): string[]
       ]),
       'base_ref=${base_ref:-$pr_target}',
     ]),
-    'if [ -e "$repo/.git" ]; then marker="$workspace_root/.nexus-base-commit"; if [ ! -f "$marker" ]; then git -c core.fsmonitor=false -C "$repo" rev-parse HEAD > "$marker"; fi; printf \'NEXUS_BASE_COMMIT=%s\\n\' "$(cat "$marker")"; fi',
-    'printf \'NEXUS_ROOT=%s\\nNEXUS_DIRECTORY=%s\\nNEXUS_SOURCE=%s\\nNEXUS_BRANCH=%s\\nNEXUS_BASE_REF=%s\\nNEXUS_PR_TARGET=%s\\n\' "$workspace_root" "$repo" "$repository_source" "$branch" "$base_ref" "$pr_target"',
+    'if [ -e "$repo/.git" ]; then marker="$workspace_root/.nexus-base-commit"; if [ ! -f "$marker" ]; then git -c core.fsmonitor=false -C "$repo" rev-parse HEAD > "$marker"; fi; printf \'AXIS_BASE_COMMIT=%s\\n\' "$(cat "$marker")"; fi',
+    'printf \'AXIS_ROOT=%s\\nAXIS_DIRECTORY=%s\\nAXIS_SOURCE=%s\\nAXIS_BRANCH=%s\\nAXIS_BASE_REF=%s\\nAXIS_PR_TARGET=%s\\n\' "$workspace_root" "$repo" "$repository_source" "$branch" "$base_ref" "$pr_target"',
   ];
 }
 
@@ -68,14 +68,14 @@ export function gitStatusScript(environment: WorkspaceEnvironment): string {
   return [
     'set -eu', `root=${q(environment.workRoot || environment.directory)}`, `repo=${q(environment.directory || (environment.workRoot ? environment.workRoot + '/repo' : ''))}`,
     ...(environment.layoutVersion === 2 ? [
-      'if [ -d "$root" ]; then extras=$(find "$root" -mindepth 1 -maxdepth 1 ! -name repo ! -name worktrees ! -name nexus-agent ! -name .nexus-workspace ! -name .credentials ! -name .source.git ! -name .nexus-base-commit ! -name .nexus-sessions -print -quit); [ -z "$extras" ] || printf "NEXUS_UNTRACKED_DATA\\n"; fi',
-      'for trees in "$root/worktrees" "$root/nexus-agent"; do if [ ! -e "$repo/.git" ] && [ -d "$trees" ] && [ -n "$(find "$trees" -mindepth 1 -print -quit)" ]; then printf "NEXUS_UNTRACKED_DATA\\n"; fi; done',
+      'if [ -d "$root" ]; then extras=$(find "$root" -mindepth 1 -maxdepth 1 ! -name repo ! -name worktrees ! -name nexus-agent ! -name .nexus-workspace ! -name .credentials ! -name .source.git ! -name .nexus-base-commit ! -name .nexus-sessions -print -quit); [ -z "$extras" ] || printf "AXIS_UNTRACKED_DATA\\n"; fi',
+      'for trees in "$root/worktrees" "$root/nexus-agent"; do if [ ! -e "$repo/.git" ] && [ -d "$trees" ] && [ -n "$(find "$trees" -mindepth 1 -print -quit)" ]; then printf "AXIS_UNTRACKED_DATA\\n"; fi; done',
     ] : []),
-    'if [ ! -e \"$repo/.git\" ]; then if [ -d \"$repo\" ] && [ -n \"$(find \"$repo\" -mindepth 1 -maxdepth 1 -print -quit)\" ]; then printf \"NEXUS_UNTRACKED_DATA\\n\"; fi; printf \"NEXUS_NO_REPO\\n\"; exit 0; fi',
+    'if [ ! -e \"$repo/.git\" ]; then if [ -d \"$repo\" ] && [ -n \"$(find \"$repo\" -mindepth 1 -maxdepth 1 -print -quit)\" ]; then printf \"AXIS_UNTRACKED_DATA\\n\"; fi; printf \"AXIS_NO_REPO\\n\"; exit 0; fi',
     'git -c core.fsmonitor=false -c core.hooksPath=/dev/null -C \"$repo\" rev-parse --git-common-dir >/dev/null',
     'worktree_list=$(git -c core.fsmonitor=false -c core.hooksPath=/dev/null -C \"$repo\" worktree list --porcelain)',
     ...(environment.layoutVersion === 2 ? [
-      'for trees in "$root/worktrees" "$root/nexus-agent"; do if [ -d "$trees" ]; then find "$trees" -mindepth 1 -maxdepth 1 -print | while IFS= read -r entry; do printf "%s\\n" "$worktree_list" | grep -Fqx -- "worktree $entry" || printf "NEXUS_UNTRACKED_DATA\\n"; done; fi; done',
+      'for trees in "$root/worktrees" "$root/nexus-agent"; do if [ -d "$trees" ]; then find "$trees" -mindepth 1 -maxdepth 1 -print | while IFS= read -r entry; do printf "%s\\n" "$worktree_list" | grep -Fqx -- "worktree $entry" || printf "AXIS_UNTRACKED_DATA\\n"; done; fi; done',
     ] : []),
     'printf \"%s\\n\" \"$worktree_list\" | while IFS= read -r line; do',
     '  case "$line" in "worktree "*) tree=${line#worktree } ;; *) continue ;; esac',
@@ -85,18 +85,18 @@ export function gitStatusScript(environment: WorkspaceEnvironment): string {
     '  changes=$(git -c core.fsmonitor=false -c core.hooksPath=/dev/null -C \"$tree\" status --porcelain --untracked-files=all)',
     '  dirty=0; if [ -n \"$changes\" ]; then dirty=$(printf \"%s\\n\" \"$changes\" | wc -l | tr -d \" \"); fi',
     '  ahead=$(git -c core.fsmonitor=false -c core.hooksPath=/dev/null -C "$tree" rev-list --count HEAD --not --remotes 2>/dev/null || printf 1)',
-    '  printf \'NEXUS_TREE\\t%s\\t%s\\t%s\\t%s\\n\' "$tree" "$branch" "$dirty" "$ahead"',
+    '  printf \'AXIS_TREE\\t%s\\t%s\\t%s\\t%s\\n\' "$tree" "$branch" "$dirty" "$ahead"',
     'done',
   ].join('\n');
 }
 export function parseGitState(output: string): WorkspaceGitState {
-  const trees = output.split('\n').filter((line) => line.startsWith('NEXUS_TREE\t')).map((line) => {
+  const trees = output.split('\n').filter((line) => line.startsWith('AXIS_TREE\t')).map((line) => {
     const [, directory = '', branch = '', dirty = '0', ahead = '0'] = line.split('\t');
     return { directory, branch, dirtyFiles: Number(dirty), unpushedCommits: Number(ahead) };
   });
-  if (!output.includes('NEXUS_NO_REPO') && !trees.length) throw new Error('Git 工作区未返回受管工作树，不能确认数据安全');
+  if (!output.includes('AXIS_NO_REPO') && !trees.length) throw new Error('Git 工作区未返回受管工作树，不能确认数据安全');
   if (trees.some((tree) => !Number.isSafeInteger(tree.dirtyFiles) || !Number.isSafeInteger(tree.unpushedCommits))) throw new Error('Git 工作区状态无法确认');
-  return { repository: !output.includes('NEXUS_NO_REPO'), untrackedData: output.includes('NEXUS_UNTRACKED_DATA'), dirty: output.includes('NEXUS_UNTRACKED_DATA') || trees.some((tree) => tree.dirtyFiles > 0), unpushed: trees.some((tree) => tree.unpushedCommits > 0), trees };
+  return { repository: !output.includes('AXIS_NO_REPO'), untrackedData: output.includes('AXIS_UNTRACKED_DATA'), dirty: output.includes('AXIS_UNTRACKED_DATA') || trees.some((tree) => tree.dirtyFiles > 0), unpushed: trees.some((tree) => tree.unpushedCommits > 0), trees };
 }
 export function deleteWorkspaceDataScript(environment: WorkspaceEnvironment, force: boolean): string {
   if (!environment.workRoot || !environment.layoutVersion) throw new Error('旧环境没有受管目录标记，请手动核对数据');

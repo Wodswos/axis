@@ -1,15 +1,15 @@
 import React from 'react';
 import { useNavigate } from 'react-router';
 import { Inbox, ArrowUpRight, Trash2, Plus } from 'lucide-react';
-import { Button, EmptyState, Badge } from '@nexus/ui';
-import { inboxTasks, parseCapture, isStructural, isProject } from '@nexus/core';
-import { useNexus, useNexusData } from '@nexus/crdt';
+import { Button, EmptyState, Badge } from '@axis/ui';
+import { inboxTasks, parseCapture, isStructural, isProject } from '@axis/core';
+import { useAxis, useAxisData } from '@axis/crdt';
 import { useUI } from '@/state/ui';
 import { TaskCheckbox, PriorityDot, TagChip, DueBadge } from '@/shared/components';
 
 export default function InboxPage() {
-  const data = useNexusData();
-  const store = useNexus();
+  const data = useAxisData();
+  const store = useAxis();
   const ui = useUI();
   const navigate = useNavigate();
   const items = inboxTasks(data.tasks);

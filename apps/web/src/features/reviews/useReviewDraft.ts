@@ -1,13 +1,13 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
-import { useNexus, useNexusData } from '@nexus/crdt';
-import { reviewId, type Review, type ReviewPeriod } from '@nexus/core';
+import { useAxis, useAxisData } from '@axis/crdt';
+import { reviewId, type Review, type ReviewPeriod } from '@axis/core';
 
 export type ReviewTextField = 'highlights' | 'plan' | 'friction' | 'resolution' | 'nextSteps';
 type Patch = Partial<Pick<Review, ReviewTextField>>;
 
 export function useReviewDraft(period: ReviewPeriod) {
-  const store = useNexus();
-  const data = useNexusData();
+  const store = useAxis();
+  const data = useAxisData();
   const id = reviewId(period);
   const review = data.reviews.find(value => value.id === id);
   const pending = useRef<Patch>({});

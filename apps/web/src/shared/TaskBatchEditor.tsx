@@ -1,13 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { useLocation } from 'react-router';
 import { CalendarDays, Flag } from 'lucide-react';
-import { Button, Dialog, DialogContent, SelectField, cn } from '@nexus/ui';
-import { dayKeyOf, isStructural, needsPriorityReview, planTaskBatch, priorityOf, PRIORITY_META, PRIORITY_ORDER, type BatchDateEdit, type Priority, type Task, type TaskBatchChange } from '@nexus/core';
-import { useNexus } from '@nexus/crdt';
+import { Button, Dialog, DialogContent, SelectField, cn } from '@axis/ui';
+import { dayKeyOf, isStructural, needsPriorityReview, planTaskBatch, priorityOf, PRIORITY_META, PRIORITY_ORDER, type BatchDateEdit, type Priority, type Task, type TaskBatchChange } from '@axis/core';
+import { useAxis } from '@axis/crdt';
 import { useUI } from '@/state/ui';
 
 export function TaskBatchActions({ ids, onOpen }: { ids: string[]; onOpen?: () => void }) {
-  const store = useNexus();
+  const store = useAxis();
   const selected = new Set(ids);
   const disabled = !store.getData().tasks.some(task => selected.has(task.id) && !isStructural(task) && task.deletedAt == null && task.status !== 'archived');
   const open = (section: 'time' | 'priority') => {
@@ -48,7 +48,7 @@ function DateRow({ title, current, value, onChange }: { title: string; current: 
 }
 
 function Editor({ request }: { request: Request }) {
-  const store = useNexus();
+  const store = useAxis();
   const [baseline] = useState(() => store.getData().tasks.filter(task => request.ids.includes(task.id)));
   const eligible = baseline.filter(task => !isStructural(task) && task.deletedAt == null && task.status !== 'archived');
   const [section, setSection] = useState(request.section);
@@ -115,7 +115,7 @@ function Editor({ request }: { request: Request }) {
 
 export function TaskBatchEditor() {
   const request = useUI(state => state.taskBatch);
-  const store = useNexus();
+  const store = useAxis();
   const location = useLocation();
   useEffect(() => () => useUI.getState().closeTaskBatch(), [location.key, store.userId]);
   if (!request || request.userId !== store.userId) return null;

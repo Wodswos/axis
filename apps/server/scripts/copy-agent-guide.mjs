@@ -4,8 +4,8 @@ import { copyFileSync, mkdirSync, cpSync } from 'node:fs';
 const output = new URL('../dist/docs/', import.meta.url);
 mkdirSync(output, { recursive: true });
 copyFileSync(
-  new URL('../../../docs/skills/nexus-api/SKILL.md', import.meta.url),
+  new URL('../../../docs/skills/axis-api/SKILL.md', import.meta.url),
   new URL('agent-guide.md', output),
 );
 
-cpSync(new URL('../../../docs/skills/nexus-api/references/', import.meta.url), new URL('references/', output), { recursive: true });
+cpSync(new URL('../../../docs/skills/axis-api/references/', import.meta.url), new URL('references/', output), { recursive: true });

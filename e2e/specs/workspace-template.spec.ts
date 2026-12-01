@@ -40,9 +40,9 @@ test('template groups repository settings, follows the base ref and edits defaul
   await expect(root).toHaveText('/workspace');
   await choose(page, dialog, '运行方式', 'SSH 主机');
   await dialog.getByRole('button', { name: '编辑持久化工作根目录', exact: true }).click();
-  await root.fill('/srv/nexus');
+  await root.fill('/srv/axis');
   await dialog.getByRole('button', { name: '完成工作根目录编辑', exact: true }).click();
-  await expect(root).toHaveText('/srv/nexus');
+  await expect(root).toHaveText('/srv/axis');
   await dialog.getByRole('button', { name: '恢复默认工作根目录', exact: true }).click();
   await expect(root).toHaveText('$HOME/.local/share/nexus/workspaces');
   await page.screenshot({ path: testInfo.outputPath('workspace-template-desktop.png') });

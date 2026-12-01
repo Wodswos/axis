@@ -8,9 +8,9 @@ if [[ ! ${SSH_ORIGINAL_COMMAND:-} =~ ^deploy\ ([0-9a-f]{40})$ ]]; then
   exit 1
 fi
 revision=${BASH_REMATCH[1]}
-deploy_dir=/home/wuzh/cortex
-repository=https://github.com/Wodswos/nexus.git
-state_dir="$HOME/.local/share/nexus-cd"
+deploy_dir=/home/wuzh/axis
+repository=https://github.com/Wodswos/axis.git
+state_dir="$HOME/.local/share/axis-cd"
 mkdir -p "$state_dir"
 exec 8> "$state_dir/ssh.lock"
 flock -w 1800 8
@@ -26,4 +26,4 @@ fi
 release_dir=$(mktemp -d "$state_dir/release.XXXXXXXX")
 trap 'rm -rf "$release_dir"' EXIT
 git --git-dir="$state_dir/source.git" archive "$revision" | tar -x -C "$release_dir"
-NEXUS_MAIN_REPOSITORY="$repository" bash "$release_dir/scripts/deploy.sh" "$deploy_dir" "$revision"
+AXIS_MAIN_REPOSITORY="$repository" bash "$release_dir/scripts/deploy.sh" "$deploy_dir" "$revision"

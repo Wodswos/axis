@@ -15,7 +15,7 @@ export function historicalConnectionDiagnostic(item: { kind: string; text: strin
 export function agentDiagnostic(text: string) {
   const log = readableAgentLog(text);
   if (/SSH 请求过多|SSH 等待队列已满|SSH 执行排队超时/.test(log))
-    return { log, title: "SSH 操作暂时繁忙", hint: "这是 Nexus 到执行主机的命令并发限制，不是模型额度限制，也不代表远端 Agent 已停止。" };
+    return { log, title: "SSH 操作暂时繁忙", hint: "这是 Axis 到执行主机的命令并发限制，不是模型额度限制，也不代表远端 Agent 已停止。" };
   if (/you[’']ve hit your usage limit|usage limit reached|insufficient_quota/i.test(log))
     return { log, title: "模型账号额度已用尽", hint: "本次执行已停止。请检查执行主机上 Codex 登录账号的额度与恢复时间；恢复后发送消息继续，不会自动重发旧指令。" };
   if (

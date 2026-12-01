@@ -295,16 +295,16 @@ test('accent choices preserve circular controls and navigation only contains wor
       .getByRole('navigation', { name: '工具', exact: true })
       .getByRole('link', { name: '导图', exact: true }),
   ).toHaveCount(0);
-  await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', '/favicon.svg?v=4');
+  await expect(page.locator('link[rel="icon"][type="image/svg+xml"]')).toHaveAttribute('href', '/favicon.svg?v=6');
 });
 
 test('health + keyboard and native quick capture', async ({ page, request }) => {
   expect((await request.get('/healthz')).ok()).toBeTruthy();
   await page.goto('/');
   await ready(page);
-  await expect(page).toHaveTitle(/Nexus/);
+  await expect(page).toHaveTitle(/Axis/);
   await capture(page, 'keyboard capture');
-  await page.evaluate(() => window.dispatchEvent(new CustomEvent('cortex:quick-capture')));
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('axis:quick-capture')));
   await expect(page.getByPlaceholder(/想到什么写什么/)).toBeVisible();
 });
 
@@ -912,10 +912,10 @@ test('mindmap edges meet node boundaries and stay level through filtered project
     }
   }
   await page.getByRole('button', { name: 'Project A', exact: true }).click();
-  await expect(page.locator('.react-flow__node[data-id="__cortex_all__"]')).toHaveCount(0);
+  await expect(page.locator('.react-flow__node[data-id="__axis_all__"]')).toHaveCount(0);
   await expect.poll(geometryErrors).toEqual([]);
   await page.getByRole('button', { name: '显示全部项目', exact: true }).click();
-  await expect(page.locator('.react-flow__node[data-id="__cortex_all__"]')).toBeVisible();
+  await expect(page.locator('.react-flow__node[data-id="__axis_all__"]')).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   if (browserName === 'chromium') {
     const cdp = await page.context().newCDPSession(page);

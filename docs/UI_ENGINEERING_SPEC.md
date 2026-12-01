@@ -1,4 +1,4 @@
-# Nexus UI 工程约定规范（Design System Spec v1.0）
+# Axis UI 工程约定规范（Design System Spec v1.0）
 
 ## 仓库实施决策（2026-11-28）
 

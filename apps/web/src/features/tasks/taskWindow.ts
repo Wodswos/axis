@@ -1,4 +1,4 @@
-import { addDays, calendarDaysBetween, dayKeyOf, isStructural, startOfDay, startOfWeek, taskRange, type Settings, type Task } from '@nexus/core';
+import { addDays, calendarDaysBetween, dayKeyOf, isStructural, startOfDay, startOfWeek, taskRange, type Settings, type Task } from '@axis/core';
 
 export type WindowScope = 'all' | 'today' | 'week' | 'month' | 'custom' | 'undated';
 export type TaskWindow = { scope: WindowScope; start: number; days: number; scheduledOnly?: boolean };

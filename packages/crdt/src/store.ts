@@ -1,7 +1,7 @@
 import * as Y from 'yjs';
 import { toBase64, fromBase64 } from 'lib0/buffer';
 import {
-  NexusData,
+  AxisData,
   DEFAULT_SETTINGS,
   migrateWorkViews,
   EMPTY_DATA,
@@ -26,12 +26,12 @@ import {
   buildChildrenMap,
   canReparent,
   gapTooSmall,
-  validateNexusData,
+  validateAxisData,
   validateSavedViews,
   validateHabitConfig,
   habitReminderTimes,
   validateHabitOrder,
-  NexusSnapshot,
+  AxisSnapshot,
   Review,
   ReviewPeriod,
   reviewFacts,
@@ -51,14 +51,14 @@ import {
   WORKSPACE_CONFIG_KEYS,
   type WorkspaceProfile,
   validateWorkspaceProfile,
-} from '@nexus/core';
+} from '@axis/core';
 
 /**
  * 数据布局(7 个扁平 Y.Doc,见 docs/DEVLOG.md「扁平 doc」决策):
  *   root     → settings(Y.Map) + tags(Y.Map)
  *   tasks    → items: Y.Map<id, Y.Map<field, value>>
  *   events / links / sessions / habits / habitLogs → 同构
- * 领域代码只碰 NexusData 普通对象;Yjs 细节封闭在本包内。
+ * 领域代码只碰 AxisData 普通对象;Yjs 细节封闭在本包内。
  */
 
 export const DOC_IDS = ['root', 'tasks', 'events', 'links', 'sessions', 'habits', 'habitLogs'] as const;
@@ -74,12 +74,12 @@ type EntityDoc<T> = {
   toEntity(ymap: Y.Map<unknown>): T | null;
 };
 
-export class NexusStore {
+export class AxisStore {
   readonly userId: string;
   readonly docs: Record<DocId, Y.Doc>;
   private listeners = new Set<() => void>();
   private scheduled = false;
-  private cache: NexusData | null = null;
+  private cache: AxisData | null = null;
   private unsubs: (() => void)[] = [];
   /** 每 doc 一个撤销管理器(root 同时盯 settings/tags);hub 维护跨 doc 的撤销顺序 */
   private undoManagers = new Map<DocId, Y.UndoManager>();
@@ -235,7 +235,7 @@ export class NexusStore {
     return () => this.listeners.delete(fn);
   };
 
-  getData = (): NexusData => {
+  getData = (): AxisData => {
     if (!this.cache) this.cache = this.derive();
     return this.cache;
   };
@@ -256,7 +256,7 @@ export class NexusStore {
     setTimeout(flush, 150);
   }
 
-  private derive(): NexusData {
+  private derive(): AxisData {
     const cached = <T>(id: DocId, derive: () => T): T => {
       if (!this.collectionCache.has(id)) this.collectionCache.set(id, derive());
       return this.collectionCache.get(id) as T;
@@ -651,7 +651,7 @@ export class NexusStore {
     const removed = new Set(data.tasks.filter((task) => branch.has(task.id) && task.deletedAt != null).map((task) => task.id));
     if (!removed.size) return 0;
     const byId = new Map(data.tasks.map((task) => [task.id, task]));
-    const origin = 'cortex:permanent-delete';
+    const origin = 'axis:permanent-delete';
     this.stopUndoCapture();
     this.docs.tasks.transact(() => {
       for (const task of data.tasks) {
@@ -966,11 +966,11 @@ export class NexusStore {
 
   // ---------- 导出 / 导入 / 迁移 ----------
 
-  exportJSON(): NexusData {
+  exportJSON(): AxisData {
     return this.getData();
   }
 
-  exportSnapshot(): NexusSnapshot {
+  exportSnapshot(): AxisSnapshot {
     return { format: 'cortex.export', version: 2, exportedAt: now(), data: this.exportJSON(),
       docs: Object.fromEntries(DOC_IDS.map((id) => [id, toBase64(Y.encodeStateAsUpdate(this.docs[id]))])) };
   }
@@ -989,13 +989,13 @@ export class NexusStore {
         if (encoded) updates[id as DocId] = fromBase64(encoded);
       }
       // A preview ensures a corrupt later document cannot leave earlier documents half imported.
-      const preview = new NexusStore(this.userId);
+      const preview = new AxisStore(this.userId);
       try {
         for (const id of DOC_IDS) {
           Y.applyUpdate(preview.docs[id], Y.encodeStateAsUpdate(this.docs[id]), 'preview');
           if (updates[id]) Y.applyUpdate(preview.docs[id], updates[id]!, 'preview');
         }
-        validateNexusData(preview.getData());
+        validateAxisData(preview.getData());
       } finally { preview.destroy(); for (const doc of Object.values(preview.docs)) doc.destroy(); }
       const before = this.getData();
       const beforeCount = before.tasks.length + before.events.length + before.reviews.length;
@@ -1005,7 +1005,7 @@ export class NexusStore {
       const after = this.getData();
       return Math.max(0, after.tasks.length + after.events.length + after.reviews.length - beforeCount);
     }
-    let data = validateNexusData(envelope.data ?? input);
+    let data = validateAxisData(envelope.data ?? input);
     if (data.settings?.habitOrder && this.docs.root.getMap('settings').has('habitOrder')) {
       const existing = this.getData().settings.habitOrder;
       const ids = new Set(existing);
@@ -1022,7 +1022,7 @@ export class NexusStore {
     return this.withUndoSuspended(() => this.importJSONInner(data));
   }
 
-  private importJSONInner(data: Partial<NexusData>): number {
+  private importJSONInner(data: Partial<AxisData>): number {
     let count = 0;
     const importRows = <T extends { id: string }>(id: Exclude<DocId, 'root'>, rows: T[] | undefined, defaults: () => T) => {
       for (const row of rows ?? []) {
@@ -1083,7 +1083,7 @@ export class NexusStore {
   }
 
   /** Claim each anonymous batch once, after loading the destination's persisted history. */
-  absorbLocal(local: NexusStore): number {
+  absorbLocal(local: AxisStore): number {
     const meta = local.docs.root.getMap('meta');
     const claimed = meta.get('claimedBy');
     if (claimed && claimed !== this.userId) return 0;

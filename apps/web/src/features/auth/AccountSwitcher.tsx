@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { Check, LogOut, Plus, UserRound, X } from 'lucide-react';
-import { Badge, Button } from '@nexus/ui';
+import { Badge, Button } from '@axis/ui';
 import { useAuth } from '@/app/auth';
 
 export function AccountSwitcher() {

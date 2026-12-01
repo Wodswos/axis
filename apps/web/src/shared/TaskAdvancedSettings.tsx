@@ -1,8 +1,8 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Play, RotateCcw, Trash2, X } from 'lucide-react';
-import { isProject, isStructural, type Task } from '@nexus/core';
-import { useNexus, useNexusData } from '@nexus/crdt';
+import { isProject, isStructural, type Task } from '@axis/core';
+import { useAxis, useAxisData } from '@axis/crdt';
 import { useUI } from '@/state/ui';
 import { useTimer } from '@/focus/timer';
 import { isComposing } from './ime';
@@ -18,8 +18,8 @@ export function TaskAdvancedSettings({
   beforeLeave: () => Promise<void>;
   onClose: () => void;
 }) {
-  const store = useNexus(),
-    data = useNexusData(),
+  const store = useAxis(),
+    data = useAxisData(),
     navigate = useNavigate();
   const timerStart = useTimer((state) => state.start);
   const [tagInput, setTagInput] = useState('');

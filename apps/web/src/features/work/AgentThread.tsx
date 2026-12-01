@@ -22,7 +22,7 @@ import {
   Terminal,
   X,
 } from "lucide-react";
-import { Button } from "@nexus/ui";
+import { Button } from "@axis/ui";
 import { copyText } from "@/shared/copyText";
 import { ChangePreview } from "./ChangePreview";
 import { WorkAreaCleanup } from "./WorkAreaCleanup";
@@ -34,15 +34,15 @@ import {
   type ConversationItem,
   type ConversationSnapshot,
   type WorkspacePane,
-} from "@nexus/core";
+} from "@axis/core";
 import {
   api,
   apiUrl,
   apiSupportsBrowserStreaming,
   currentStore,
-  useNexus,
-  useNexusData,
-} from "@nexus/crdt";
+  useAxis,
+  useAxisData,
+} from "@axis/crdt";
 import {
   agentWorkspaceApi,
   type WorkspaceAgentView,
@@ -364,8 +364,8 @@ const Item = memo(function Item({
 });
 
 export function AgentThread({ id }: { id: string }) {
-  const store = useNexus(),
-    data = useNexusData(),
+  const store = useAxis(),
+    data = useAxisData(),
     location = useLocation(),
     prefix = `nexus:agent:${store.userId}:${id}`;
   const [cached] = useState(() => readConversationCache(store.userId, id));
@@ -408,7 +408,7 @@ export function AgentThread({ id }: { id: string }) {
       truncated: boolean;
     }>();
   const [environment, setEnvironment] =
-    useState<import("@nexus/core").WorkspaceEnvironment>();
+    useState<import("@axis/core").WorkspaceEnvironment>();
   const terminalRequest = useRef<string>();
   const dataUnavailable = !!(
     environment?.dataDeletedAt ||

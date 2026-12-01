@@ -1,4 +1,4 @@
-# Nexus Agent UI 设计：对齐 T3 Code
+# Axis Agent UI 设计：对齐 T3 Code
 
 > 2026-11-27 复核：当前实现只完成了部分布局与交互借鉴，**视觉对齐尚未完成**。具体差距和验收纠正见 [T3 对齐复核](T3_ALIGNMENT_REVIEW.md)。
 
@@ -6,22 +6,22 @@
 
 更新：2026-11-27。状态：**交互规范；已实现范围和能力限制见实现记录**。
 
-系统对象、运行协议及迁移以 [Agent 系统设计](../architecture/AGENT_SYSTEM_DESIGN.md) 为准。本文件定义页面、布局、视觉、交互和可验收状态；线框及尺寸为 Nexus 的目标方案，不是已经上线的截图。既有行为见 [交互基线](INTERACTION_DESIGN.md) 和 [Workspace 与 Agent 实现基线](WORKSPACE_AGENT_DESIGN.md)。
+系统对象、运行协议及迁移以 [Agent 系统设计](../architecture/AGENT_SYSTEM_DESIGN.md) 为准。本文件定义页面、布局、视觉、交互和可验收状态；线框及尺寸为 Axis 的目标方案，不是已经上线的截图。既有行为见 [交互基线](INTERACTION_DESIGN.md) 和 [Workspace 与 Agent 实现基线](WORKSPACE_AGENT_DESIGN.md)。
 
 ## 1. 设计目标与 T3 Code 参考
 
 目标体验：用户从 Task 打开 Agent 后，立刻能读到连续工作内容、辨认当前进度和需回应事项，并在不丢失上下文的情况下打开终端、检查变更、查看 Task 或继续发送指令。
 
-对齐 T3 Code 的空间组织、密度、组件一致性、内容层级和交互反馈。范围以 Agent 工作台为重点，并覆盖全站外壳、公共控件和配置页面，避免只换聊天面板却留下两套设计语言。同时保留 Nexus 的项目树、五种任务视图、习惯、复盘、Task 正文及业务验收。T3 的 Project／Thread 不直接替换 Nexus 的 Task／Workspace。
+对齐 T3 Code 的空间组织、密度、组件一致性、内容层级和交互反馈。范围以 Agent 工作台为重点，并覆盖全站外壳、公共控件和配置页面，避免只换聊天面板却留下两套设计语言。同时保留 Axis 的项目树、五种任务视图、习惯、复盘、Task 正文及业务验收。T3 的 Project／Thread 不直接替换 Axis 的 Task／Workspace。
 
 ### 1.1 已核对的源码依据
 
 参考本机 `/home/wuzh/lib/t3code`，commit `147028a265`，2026-11-26。以下是源码可确认的模式；未对该 checkout 进行运行截图或像素测量。
 
-| T3 源码 | 可参考的事实 | Nexus 采用方式 |
+| T3 源码 | 可参考的事实 | Axis 采用方式 |
 | --- | --- | --- |
 | `apps/web/src/index.css` | 顶栏 52 px、聊天列最大 46 rem、统一 gutter／radius／字体 token | 建立 Agent 专用语义 token，消息列与输入框同宽 |
-| `components/threadSidebarWidth.ts` | 默认侧栏 256 px，最低 208 px，宽度可记忆 | 复用 Nexus 可调侧栏，按视口约束宽度 |
+| `components/threadSidebarWidth.ts` | 默认侧栏 256 px，最低 208 px，宽度可记忆 | 复用 Axis 可调侧栏，按视口约束宽度 |
 | `components/AppSidebarLayout.tsx` | 侧栏、主区、面板及键盘焦点统一协调 | 一套工作台容器，不再嵌套多个不同宽度的会话弹窗 |
 | `components/sidebar/SidebarThreadRow.tsx` | 会话行有状态、预览、时间、草稿和产物信息 | 紧凑 Agent 行，主要显示任务、状态、必要的工作上下文 |
 | `components/chat/MessagesTimeline.tsx` | 统一消息时间线与阅读宽度 | 按稳定 ID 展示消息与活动，历史分页，保持滚动锚点 |
@@ -32,7 +32,7 @@
 | `components/ThreadTerminalDrawer.tsx` | 可调终端区域、会话与分屏控制 | 底部终端切换区，按需全屏；分屏放后续阶段 |
 | `docs/internals/10_web-ui.md` | 控件由公共 primitive 持有样式，功能页面组合复用 | 在 packages/ui 定义一致规格，不逐页补丁式覆盖 |
 
-不照搬品牌、商标、标志或专有资源，不要求 Nexus 引入 T3 的完整状态库／Effect 技术栈。具体复用代码须保留适用许可；第一阶段以组件职责和视觉规范为主。
+不照搬品牌、商标、标志或专有资源，不要求 Axis 引入 T3 的完整状态库／Effect 技术栈。具体复用代码须保留适用许可；第一阶段以组件职责和视觉规范为主。
 
 ## 2. 信息架构与入口
 
@@ -107,7 +107,7 @@ Agent 名与 Task 不同时，在标题附近显示紧凑副标题。完整 Work
 
 ### 3.3 几何规范
 
-以下是 Nexus 建议值；T3 的参考事实仅以第 1 节为准。
+以下是 Axis 建议值；T3 的参考事实仅以第 1 节为准。
 
 | 项目 | 目标值／行为 |
 | --- | --- |
@@ -244,7 +244,7 @@ Workspace／完整目录信息由一行上下文摘要打开，避免常驻路�
 ```text
 Workspace                         创建模板   创建 Workspace
   ▸ 可用模板 · 继承自 Serve
-  nexus-dev        SSH · user@host       查看配置  ⋯
+  axis-dev        SSH · user@host       查看配置  ⋯
   gpu-test         Pod · namespace       查看配置  ⋯
 
 Agents                                         创建 Agent
@@ -266,7 +266,7 @@ Task：Serve / 日历优化
 
 Workspace
 [ 使用已有 Workspace ] [ 创建新 Workspace ]
-[ nexus-dev · SSH · 可用                         ▾ ]
+[ axis-dev · SSH · 可用                         ▾ ]
 
 工作目录
 (●) 自动创建 Git worktree    ( ) 使用已有目录
@@ -359,7 +359,7 @@ Agent
 | 连接恢复中 | 保留已有内容＋小型连接提示 | 等待、检查连接，不默认“重发” |
 | 投递结果未知 | 明确标识对应消息 | 核对远端结果，再决定新发送 |
 | Provider 未安装／未登录 | 具体产品和目标环境 | 前往配置或终端完成安装／登录 |
-| 凭据失效 | 区分 Nexus 执行凭据与模型登录 | 恢复对应凭据，不要求无关的浏览器重新登录 |
+| 凭据失效 | 区分 Axis 执行凭据与模型登录 | 恢复对应凭据，不要求无关的浏览器重新登录 |
 | 权限不足 | 保留允许查看的内容 | 提示所需权限，不展示可成功执行的控制按钮 |
 | 离线 | 历史和本地草稿可读写 | 启动、审批、销毁不离线自动排队 |
 

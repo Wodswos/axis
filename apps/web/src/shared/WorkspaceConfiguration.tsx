@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { Pencil, RotateCcw } from 'lucide-react';
-import { Button, Dialog, DialogContent, SelectField } from '@nexus/ui';
+import { Button, Dialog, DialogContent, SelectField } from '@axis/ui';
 import {
   EMPTY_WORKSPACE,
   WORKSPACE_CONFIG_KEYS,
@@ -9,8 +9,8 @@ import {
   newUuid,
   type NodeWorkspace,
   type WorkspaceConfig,
-} from '@nexus/core';
-import { currentStore, useNexus, useNexusData } from '@nexus/crdt';
+} from '@axis/core';
+import { currentStore, useAxis, useAxisData } from '@axis/crdt';
 import { useAuth } from '@/app/auth';
 import { agentWorkspaceApi, type WorkspaceProfileView } from './agentWorkspaceApi';
 import { RemotePathInput } from './RemotePathInput';
@@ -56,8 +56,8 @@ export function WorkspaceConfiguration({
   taskId: string;
   onClose: () => void;
 }) {
-  const store = useNexus(),
-    data = useNexusData(), { user } = useAuth();
+  const store = useAxis(),
+    data = useAxisData(), { user } = useAuth();
   const [baseline, setBaseline] = useState<NodeWorkspace>(
     () =>
       data.workspaces.find((value) => value.id === taskId) ?? {

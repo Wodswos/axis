@@ -86,7 +86,7 @@ async function main() {
     if (window.caches) for (const k of await caches.keys()) await caches.delete(k);
     return 1;
   })()`);
-  await evalJS(`indexedDB.databases().then(dbs => Promise.all(dbs.filter(d => d.name && d.name.startsWith('cortex:')).map(d => new Promise(r => { const rq = indexedDB.deleteDatabase(d.name); rq.onsuccess = rq.onerror = rq.onblocked = r; })))).then(() => 'cleared')`);
+  await evalJS(`indexedDB.databases().then(dbs => Promise.all(dbs.filter(d => d.name && d.name.startsWith('axis:')).map(d => new Promise(r => { const rq = indexedDB.deleteDatabase(d.name); rq.onsuccess = rq.onerror = rq.onblocked = r; })))).then(() => 'cleared')`);
   await nav(`${APP}/tasks`);
   await sleep(1000);
 

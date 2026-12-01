@@ -20,7 +20,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const log = (...a) => console.log('[r20]', ...a);
 let pass = 0, fail = 0;
 const check = (name, ok, extra = '') => { ok ? pass++ : fail++; console.log(`  ${ok ? '✓' : '✗'} ${name}${extra ? ' — ' + extra : ''}`); };
-const hostSSH = (cmd) => { try { return execSync(`docker exec cortex ssh -o ConnectTimeout=5 -o StrictHostKeyChecking=no ${HOST} ${JSON.stringify(cmd)}`, { encoding: 'utf8' }).trim(); } catch (e) { return `ERR:${(e.stdout || e.stderr || e.message).toString().trim().slice(0, 80)}`; } };
+const hostSSH = (cmd) => { try { return execSync(`docker exec axis ssh -o ConnectTimeout=5 -o StrictHostKeyChecking=no ${HOST} ${JSON.stringify(cmd)}`, { encoding: 'utf8' }).trim(); } catch (e) { return `ERR:${(e.stdout || e.stderr || e.message).toString().trim().slice(0, 80)}`; } };
 
 for (const t of await (await fetch(`${CDP}/json/list`)).json()) {
   if (t.type === 'page') await fetch(`${CDP}/json/close/${t.id}`).catch(() => {});
@@ -86,7 +86,7 @@ await nav(`${APP}/tasks`);
 await evalJS(`(async () => {
   if (navigator.serviceWorker) for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
   if (window.caches) for (const k of await caches.keys()) await caches.delete(k);
-  await indexedDB.databases().then(dbs => Promise.all(dbs.filter(d => d.name && d.name.startsWith('cortex:')).map(d => new Promise(r => { const q = indexedDB.deleteDatabase(d.name); q.onsuccess = q.onerror = q.onblocked = r; }))));
+  await indexedDB.databases().then(dbs => Promise.all(dbs.filter(d => d.name && d.name.startsWith('axis:')).map(d => new Promise(r => { const q = indexedDB.deleteDatabase(d.name); q.onsuccess = q.onerror = q.onblocked = r; }))));
   return 1;
 })()`);
 await nav(`${APP}/settings`);

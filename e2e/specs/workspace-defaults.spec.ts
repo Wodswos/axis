@@ -55,7 +55,7 @@ test('created Workspaces replace default selectors and switching instances prese
 test('an existing Workspace can receive instructions without configuring task defaults', async ({ page, context }) => {
   await account(context);
   await environmentRoutes(page, [environment()]);
-  await page.route('**/api/workspace-environments/*/panes', route => route.fulfill({ json: { data: [{ id: '%1', sessionId: '$1', session: 'nexus-fixture', windowId: '@1', window: 'agent', pid: 42, serverPid: 101, command: 'agent-cli', directory: '/work', dead: false }] } }));
+  await page.route('**/api/workspace-environments/*/panes', route => route.fulfill({ json: { data: [{ id: '%1', sessionId: '$1', session: 'axis-fixture', windowId: '@1', window: 'agent', pid: 42, serverPid: 101, command: 'agent-cli', directory: '/work', dead: false }] } }));
   await page.route('**/api/tasks/*/agents', route => route.fulfill({ json: { data: [] } }));
   await page.goto('/settings');
   await page.locator('input[type=file]').setInputFiles({ name: 'instances-only.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ tasks })) });
@@ -63,7 +63,7 @@ test('an existing Workspace can receive instructions without configuring task de
   await page.goto('/tasks?project=agent-project&view=mindmap&scope=all');
   await page.locator('.react-flow__node[data-id="agent-task"] [data-mind-title]').click();
   const section = workspace(page);
-  await expect(section.getByRole('region', { name: '已创建 Workspace', exact: true })).toContainText('nexus-fixture');
+  await expect(section.getByRole('region', { name: '已创建 Workspace', exact: true })).toContainText('axis-fixture');
   await section.getByRole('textbox', { name: '发送给 Agent 的指令', exact: true }).fill('继续推进当前任务');
   await expect(section.getByRole('button', { name: '发送给 Agent', exact: true })).toBeEnabled();
 });

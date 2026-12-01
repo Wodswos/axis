@@ -1,9 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronRight, Plus, CircleDot, Info, Trash2, Shapes, FileText, CornerUpRight } from 'lucide-react';
 import { useNavigate } from 'react-router';
-import { cn } from '@nexus/ui';
-import { addDays, dayKeyOf, endOfDay, newOrder, PRIORITY_META, PRIORITY_ORDER, isStructural, isProject } from '@nexus/core';
-import { useNexus, useNexusData } from '@nexus/crdt';
+import { cn } from '@axis/ui';
+import { addDays, dayKeyOf, endOfDay, newOrder, PRIORITY_META, PRIORITY_ORDER, isStructural, isProject } from '@axis/core';
+import { useAxis, useAxisData } from '@axis/crdt';
 import { useUI } from '@/state/ui';
 import { TASK_VIEWS } from '@/features/tasks/viewOptions';
 import { taskCurrentViewHref, taskSavedViewHref, taskViewHref } from '@/features/tasks/taskNavigation';
@@ -40,8 +40,8 @@ function MenuItem({ children, onSelect, danger, onHover, disabled = false }: {
 }
 
 export function TaskMenu() {
-  const data = useNexusData();
-  const store = useNexus();
+  const data = useAxisData();
+  const store = useAxis();
   const ui = useUI();
   const navigate = useNavigate();
   const menu = ui.taskMenu;

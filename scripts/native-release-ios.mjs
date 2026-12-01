@@ -19,7 +19,7 @@ const durableRoots = [
 ];
 
 async function withScratch(work) {
-  const scratch = await mkdtemp(join(tmpdir(), 'nexus-ios-release-'));
+  const scratch = await mkdtemp(join(tmpdir(), 'axis-ios-release-'));
   try {
     return await work(scratch);
   } finally {
@@ -272,11 +272,11 @@ export async function releaseIos({ root, output, run, pnpm, options = {} }) {
     }
     const build = String(Math.max(1, configuredBuild, oldBuild + 1));
     const web = join(scratch, 'web');
-    await pnpm(['--filter', '@nexus/mobile', 'run', 'build:web', '--outDir', web, '--emptyOutDir'], { cwd: root });
+    await pnpm(['--filter', '@axis/mobile', 'run', 'build:web', '--outDir', web, '--emptyOutDir'], { cwd: root });
     const www = join(root, 'apps/mobile/www');
     await rm(www, { recursive: true, force: true });
     await cp(web, www, { recursive: true });
-    await pnpm(['--filter', '@nexus/mobile', 'exec', 'cap', 'sync', 'ios'], { cwd: root });
+    await pnpm(['--filter', '@axis/mobile', 'exec', 'cap', 'sync', 'ios'], { cwd: root });
     await run('node', [join(root, 'apps/mobile/scripts/configure-ios.mjs')], { cwd: root });
     const derived = join(scratch, 'derived');
     await run('xcodebuild', [...buildArgs, '-derivedDataPath', derived, '-allowProvisioningUpdates', `CURRENT_PROJECT_VERSION=${build}`, 'build'], { cwd: root });

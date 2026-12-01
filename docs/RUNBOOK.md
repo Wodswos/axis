@@ -2,7 +2,7 @@
 
 ## 发布来源与 UI 保留
 
-线上 Web 和后端来自构建时打入 Docker 镜像的静态文件，不直接读取某个 Task 的 worktree。`docker-compose.yml` 从执行 Compose 的目录构建，默认镜像名为 `cortex-cortex`；发布时可先生成带版本的镜像，再将已验证的镜像标记为 `cortex-cortex`，通过 `docker compose --env-file .env.local up -d --no-build cortex` 替换服务。仅 `data/` 持久挂载，代码目录没有挂进容器。
+线上 Web 和后端来自构建时打入 Docker 镜像的静态文件，不直接读取某个 Task 的 worktree。`docker-compose.yml` 从执行 Compose 的目录构建，项目名为 `axis`、镜像名为 `axis:latest`；发布时可先生成带版本的镜像，再将已验证的镜像标记为 `axis:latest`，通过 `docker compose --env-file .env.local up -d --no-build axis` 替换服务。仅 `data/` 持久挂载，代码目录没有挂进容器。
 
 2026-11-28 的 Gemini UI 最初在其 Task worktree 构建，核心提交为 `a1478ff`，随后 PR #2 合入远端 `main`（`ce08d98`）。主工作区已包含该改版及后续可靠性修改，基于此工作区重新构建会保留 UI。若从缺少 UI 提交的旧分支重新构建，仍可能覆盖线上样式；Docker 自身不会自动合并源码。
 
@@ -18,8 +18,8 @@ CD 使用 `pull_request_target: closed` 以支持来自 fork 的已合并 PR。�
 
 首次配置（现有部署已配置）：
 
-1. 将 `scripts/deploy-ssh.sh` 安装为 `/home/wuzh/.local/libexec/nexus-cd`，权限 `0700`。脚本中的仓库地址和部署目录对应当前服务，迁移服务器时先修改并验证。
-2. 生成专用 SSH 密钥，将公钥以 `restrict,command="/home/wuzh/.local/libexec/nexus-cd" ssh-ed25519 …` 追加到部署账号的 `~/.ssh/authorized_keys`；此账号需要 Docker、Compose、Git、Bash、flock 权限。
+1. 将 `scripts/deploy-ssh.sh` 安装为 `/home/wuzh/.local/libexec/axis-cd`，权限 `0700`。脚本中的仓库地址和部署目录对应当前服务，迁移服务器时先修改并验证。
+2. 生成专用 SSH 密钥，将公钥以 `restrict,command="/home/wuzh/.local/libexec/axis-cd" ssh-ed25519 …` 追加到部署账号的 `~/.ssh/authorized_keys`；此账号需要 Docker、Compose、Git、Bash、flock 权限。
 3. GitHub 仓库的 `production` Environment 只允许 `main` 部署；配置以下 environment secrets，不添加人工审批规则即可在检查通过后自动发布。
 
 | Secret | 内容 |
@@ -32,7 +32,7 @@ CD 使用 `pull_request_target: closed` 以支持来自 fork 的已合并 PR。�
 
 密钥只保存到 Environment secrets；不要提交私钥或在日志输出 `.env.local`。更换服务器时核对 SSH host key，不能关闭主机校验。修改 SSH 入口脚本后需重新安装服务器副本。
 
-`scripts/deploy.sh` 按以下顺序发布：构建带 revision 标签的镜像 → 独立临时数据卷验证健康和入口资源 → 标记旧镜像为 `cortex-rollback:<发布号>` → 停止现有 `cortex` → 完整备份 `data/`（包括 root 所有的 SSH／Kubernetes 凭据）并校验归档 → 使用现有 Compose 和 `.env.local` 替换容器 → 只读检查容器健康、公网入口、JS/CSS、Agent 指南、OpenAPI 和 Swagger。生产验证不创建账号或修改任务。临时验证容器只删除其自身匿名卷。
+`scripts/deploy.sh` 按以下顺序发布：构建带 revision 标签的镜像 → 独立临时数据卷验证健康和入口资源 → 标记旧镜像为 `axis-rollback:<发布号>` → 停止现有 `axis` → 完整备份 `data/`（包括 root 所有的 SSH／Kubernetes 凭据）并校验归档 → 使用现有 Compose 和 `.env.local` 替换容器 → 只读检查容器健康、公网入口、JS/CSS、Agent 指南、OpenAPI 和 Swagger。生产验证不创建账号或修改任务。临时验证容器只删除其自身匿名卷。
 
 备份位于 `backups/cd-<发布号>/`，含 `data.tgz`、原 Compose、环境文件和记录镜像 ID／SHA／回滚标签的 `release.txt`，目录权限为 `0700`，数据备份由 root 保管。构建或临时验证失败不停止生产；停服或备份失败会尝试启动原容器。替换后的检查失败会使 CD 标红并保留现场，不自动用旧备份覆盖新数据，也不盲目降级可能已经写入新会话的服务。按本文的版本兼容性要求核对后恢复镜像或数据；不要执行 `docker compose down -v`。
 
@@ -40,19 +40,29 @@ CD 沿用服务器上的 `docker-compose.yml`、`.env.local` 和 `data/`，因�
 
 ## 项目更名与兼容性
 
-产品与开发包已由 Cortex 更名为 Nexus,工作区包名使用 `@nexus/*`。
-已有部署继续通过 `docker compose --env-file .env.local` 管理 `cortex` 服务与容器,
-当前目录名可以保留。现有 `PUBLIC_ORIGIN`、`COOKIE_SECURE` 和 `data/` 挂载保持不变。
+产品、GitHub 仓库与开发包统一命名为 Axis，工作区包名使用 `@axis/*`。
+部署通过 `docker compose --env-file .env.local` 管理 `axis` 服务与容器,
+本机代码目录仍为 `/Users/zehua/Code/cortex`；服务器部署目录为 `/home/wuzh/axis`。
+现有 `PUBLIC_ORIGIN`、`COOKIE_SECURE` 和 `data/` 内容保持不变。
+
+首次切换服务名称时，先构建并验证独立临时实例，再保留旧镜像、Compose 和环境文件，
+停止旧服务后备份完整 `data/`。移动服务器部署目录、同步新 Compose 后再启动 `axis`，
+不要让两个服务同时写同一数据库。同步安装新的 CD SSH 入口并更新原授权条目的 command 路径，
+沿用原密钥和 GitHub Environment secrets。回滚需同时恢复原部署目录与 Compose；
+保留当前数据，不能仅启动仍挂载旧目录的旧容器，否则会误建空数据目录。
 
 为延续现有账号、离线数据和集成,以下标识保留旧名称,无需手动迁移或清空数据:
 
 - SQLite 文件 `data/cortex.db`、会话 Cookie `cortex_session`、浏览器 IndexedDB 与本地偏好键。
 - 备份格式 `cortex.export` / `cortex.server-export`、API 账号校验头 `X-Cortex-User` 与 `ctx_` Token。
 - macOS/iOS Bundle Identifier `app.cortex.desktop` / `app.cortex.ios`、原生会话存储及通知标识。
-- 日历事件 UID 的 `@cortex` 后缀,防止重新导入时产生重复事件。
+- 日历事件 UID 的 `@cortex` 后缀，防止重新导入时产生重复事件。
+- 多账号 Cookie `nexus_accounts`、已有浏览器偏好键与 Agent 对话缓存。
+- 受管 Workspace 的路径、资源标签、归属文件、幂等 ID 盐值和运行中 Agent 的协议／凭据变量。这些是持久协议，不作为产品名称替换；修改会使旧资源失联或破坏归属校验。
 
-原生构建推荐使用 `NEXUS_DESKTOP_API_ORIGIN`、`VITE_NEXUS_API_ORIGIN` 和
-`NEXUS_MOBILE_URL`;仍接受对应的旧 `CORTEX_*` / `VITE_CORTEX_API_ORIGIN` 配置。
+原生构建推荐使用 `AXIS_DESKTOP_API_ORIGIN`、`VITE_AXIS_API_ORIGIN` 和
+`AXIS_MOBILE_URL`；仍接受对应的旧 `NEXUS_*` / `CORTEX_*` 与
+`VITE_NEXUS_API_ORIGIN` / `VITE_CORTEX_API_ORIGIN` 配置。
 新名称配置优先,未提供时回退到旧配置。
 
 ## 服务与公网
@@ -60,7 +70,7 @@ CD 沿用服务器上的 `docker-compose.yml`、`.env.local` 和 `data/`，因�
 Node.js ≥22.13;推荐 Docker Compose。单进程提供静态 Web、HTTP API、三条 WebSocket 通道（数据同步、旧 SSH 终端、Workspace终端）及 Agent SSE 事件流。
 
 ```bash
-PUBLIC_ORIGIN=https://nexus.example.com docker compose up -d --build
+PUBLIC_ORIGIN=https://axis.example.com docker compose up -d --build
 curl http://127.0.0.1:30090/healthz
 ```
 
@@ -74,7 +84,7 @@ COOKIE_SECURE=false docker compose up -d --build
 
 公网部署保留 Secure cookie,通过 HTTPS 访问。首次注册即管理员,随后注册需管理员在设置页生成邀请码;请先在受控环境创建管理员再开放公网。登录/注册限制每个连接来源 IP 每分钟 20 次,最多 4 个并行密码派生;反向代理后的用户共用该预算,服务端不信任任意 X-Forwarded-For。
 
-数据在 `./data`,升级重建容器不删除数据。`docker logs -f cortex` 查看日志。首次生产页面会预缓存路由 JS/CSS;Service Worker 安装完成后才有离线能力。HTTP 内网 IP 通常不是安全上下文,请使用 HTTPS 或 localhost 测试 PWA。
+数据在 `./data`,升级重建容器不删除数据。`docker logs -f axis` 查看日志。首次生产页面会预缓存路由 JS/CSS;Service Worker 安装完成后才有离线能力。HTTP 内网 IP 通常不是安全上下文,请使用 HTTPS 或 localhost 测试 PWA。
 
 ## 账号与 SSH/tmux
 
@@ -87,7 +97,7 @@ data/ssh/<账号 UUID>/id_ed25519
 # 或 id_rsa;同目录 known_hosts 保存该账号信任的主机
 ```
 
-不再挂载宿主机 `~/.ssh`,禁用全局 SSH 配置、默认密钥和 agent。目标格式为 `user@host[:port]`,IPv6 写作 `user@[::1]:22`。旧 SSH/tmux 工具若两个 Nexus 账号使用同一远端 UNIX 账号和凭据,远端权限仍相同,应配置不同的 UNIX 账号/凭据。新的 Workspace 执行入口会记录真实 machine-id + UID 并拒绝跨账号复用该身份；这项检查不改变远端机器本身授予的 OS 权限。
+不再挂载宿主机 `~/.ssh`,禁用全局 SSH 配置、默认密钥和 agent。目标格式为 `user@host[:port]`,IPv6 写作 `user@[::1]:22`。旧 SSH/tmux 工具若两个 Axis 账号使用同一远端 UNIX 账号和凭据,远端权限仍相同,应配置不同的 UNIX 账号/凭据。新的 Workspace 执行入口会记录真实 machine-id + UID 并拒绝跨账号复用该身份；这项检查不改变远端机器本身授予的 OS 权限。
 
 旧客户端档案在账户首次在线时迁入 vault 并移除同步中的明文密码。旧快照、历史客户端及旧备份可能仍包含明文凭据,应更换曾保存的密码并按敏感文件保管旧备份。被删的服务端档案不会由现代客户端自动重建;历史链接可在设置中重新配置。
 
@@ -104,7 +114,7 @@ data/ssh/<账号 UUID>/id_ed25519
 ```bash
 docker compose stop
 # 将 data/ 整体备份至受控位置,保留文件权限
-tar czf nexus-data.tgz data/
+tar czf axis-data.tgz data/
 docker compose start
 ```
 
@@ -123,19 +133,19 @@ corepack pnpm lint:ui
 corepack pnpm typecheck
 corepack pnpm build
 corepack pnpm test
-corepack pnpm --filter @nexus/e2e exec playwright install chromium webkit
+corepack pnpm --filter @axis/e2e exec playwright install chromium webkit
 corepack pnpm e2e
 ```
 
 `pnpm test` 包含真实本地 HTTP/WS 测试,使用临时 SQLite 和模拟 SSH 可执行文件,不会访问真实 SSH 主机。E2E 固定使用独立的临时服务,默认端口 39901,可通过 `E2E_PORT` 更改,不会复用已启动实例。Chromium 可通过 `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` 使用已有 headless shell。不要为测试清理部署的数据卷。
 
-Playwright 为每次运行生成临时数据目录，并通过内部环境变量 `NEXUS_E2E_DATA_DIR` 传给服务和测试进程；不要手动设置为已有数据目录。普通 Workspace／Agent UI 用例直接在该临时数据库准备独立账号和会话，避免批量注册耗尽同一 IP 的登录配额；注册、登录和账号切换用例仍经过真实 HTTP 接口，生产限流保持不变。服务退出时删除该临时目录。
+Playwright 为每次运行生成临时数据目录，并通过内部环境变量 `AXIS_E2E_DATA_DIR` 传给服务和测试进程；不要手动设置为已有数据目录。普通 Workspace／Agent UI 用例直接在该临时数据库准备独立账号和会话，避免批量注册耗尽同一 IP 的登录配额；注册、登录和账号切换用例仍经过真实 HTTP 接口，生产限流保持不变。服务退出时删除该临时目录。
 
 E2E 的 Node 进程（含数据夹具和临时服务）与浏览器统一使用 `Asia/Shanghai`。不能只设置浏览器的时区，否则 UTC Runner 在上海跨日／跨月后生成的“今天”任务可能落在浏览器当前区间之外。
 
 SQLite 连接在执行 schema 或写入前设置 5 秒的 `busy_timeout`，让账号夹具与临时服务之间的短暂写锁竞争正常等待；超过上限仍失败，不通过重跑整个用例掩盖问题。跨进程写锁回归包含在服务端单元测试中。
 
-CI 的 Chromium 和 WebKit 独立完成，不因另一个浏览器失败而提前取消。失败时下载对应的 `playwright-chromium`／`playwright-webkit` artifact，查看 HTML 报告、截图和 `trace.zip`（`pnpm --filter @nexus/e2e exec playwright show-trace <trace.zip>`）。保留失败证据，不通过跳过用例或全局重试掩盖错误。按测试目标等待进程启动、页面恢复和画布稳定后再交互；日期／状态与布局断言以当前产品规则及 UI 工程规范为准。
+CI 的 Chromium 和 WebKit 独立完成，不因另一个浏览器失败而提前取消。失败时下载对应的 `playwright-chromium`／`playwright-webkit` artifact，查看 HTML 报告、截图和 `trace.zip`（`pnpm --filter @axis/e2e exec playwright show-trace <trace.zip>`）。保留失败证据，不通过跳过用例或全局重试掩盖错误。按测试目标等待进程启动、页面恢复和画布稳定后再交互；日期／状态与布局断言以当前产品规则及 UI 工程规范为准。
 
 触屏用例使用 Playwright 的 `hasTouch`／`touchscreen`，不依赖 Chromium 专有 CDP；只有原生剪贴板权限自动化限定 Chromium，粘贴事件、HTTP 复制／粘贴回退仍在两种浏览器验证。使用请求模拟的用例关闭 Service Worker，避免缓存接管请求。离线回归通过单独的本地 TCP 代理切断真实 HTTP／WebSocket 连接，再验证首次刷新、账号数据和未访问视图；不使用 WebKit 会提前拒绝导航的 `setOffline`。离线预缓存包含默认 UI 字体和带版本参数的应用清单；可选大字体仍按需缓存。
 
@@ -167,7 +177,7 @@ pnpm release:native ios --resume 'backups/native-本次发布目录/ios'
 在装有 Xcode Command Line Tools、Rust 与 Tauri 依赖的 Mac 上:
 
 ```bash
-corepack pnpm --filter @nexus/desktop dev
+corepack pnpm --filter @axis/desktop dev
 corepack pnpm build:desktop
 ```
 
@@ -176,7 +186,7 @@ corepack pnpm build:desktop
 桌面包默认连接 `http://115.190.3.4:30090`，可以在构建时指定其他服务器来源。
 
 ```bash
-NEXUS_DESKTOP_API_ORIGIN=https://nexus.example.com corepack pnpm build:desktop
+AXIS_DESKTOP_API_ORIGIN=https://axis.example.com corepack pnpm build:desktop
 ```
 
 桌面包通过原生 HTTP 发送账号请求，并将会话 Cookie 保存在 WebKit 的原生存储中。同步和终端 WebSocket 使用同一个服务器地址。服务端为 `tauri://localhost` 来源的 WebSocket 校验一次性会话票据。开发模式通过 Vite 代理连接本机服务。
@@ -186,14 +196,14 @@ macOS 使用 `src-tauri/Info.plist` 为当前 HTTP 部署的 IP 配置单独的 
 ## iPhone Capacitor 壳
 
 默认打包本地 Web 和本地数据库,使用 `apps/web/.env.mobile` 中的
-`VITE_NEXUS_API_ORIGIN` 连接账号服务器。目前对应现有部署
+`VITE_AXIS_API_ORIGIN` 连接账号服务器。目前对应现有部署
 `http://115.190.3.4:30090`。Web 构建仍保持同源请求,不会使用移动端专用地址。
 
 ```bash
-corepack pnpm --filter @nexus/mobile sync
+corepack pnpm --filter @axis/mobile sync
 # 更换原生 App 后端时,构建与 iOS 配置使用同一个环境变量:
-VITE_NEXUS_API_ORIGIN=https://nexus.example.com corepack pnpm --filter @nexus/mobile sync
-corepack pnpm --filter @nexus/mobile open:ios
+VITE_AXIS_API_ORIGIN=https://axis.example.com corepack pnpm --filter @axis/mobile sync
+corepack pnpm --filter @axis/mobile open:ios
 ```
 
 原生 HTTP 通过 CapacitorHttp 使用系统 Cookie 存储,不把会话令牌写入
@@ -223,7 +233,7 @@ Team、Bundle Identifier 和其他 Info.plist 配置。原生工程本身被 git
 需要加载整个远程网页而非本地资源时,可选择已有的 HTTPS 远程模式:
 
 ```bash
-NEXUS_MOBILE_URL=https://nexus.example.com corepack pnpm --filter @nexus/mobile sync
+AXIS_MOBILE_URL=https://axis.example.com corepack pnpm --filter @axis/mobile sync
 # 首次需要生成平台工程:
 cd apps/mobile
 corepack pnpm exec cap add ios
@@ -409,7 +419,7 @@ workspace_records 保存各账号环境、配置快照及指令历史。部署�
 
 iPhone 原生 App 使用 Capacitor LocalNotifications。可在「设置 → 通知 → 开启手机通知」或习惯编辑表单中主动授权；
 启动应用只查询权限，不自动弹授权框。授权后同时支持应用内提示、系统横幅及锁屏／后台本地通知，
-点击系统通知跳转到当前账号对应的习惯并展开记录。被系统拒绝时，需到 iPhone「设置 → 通知 → Nexus」重新开启。
+点击系统通知跳转到当前账号对应的习惯并展开记录。被系统拒绝时，需到 iPhone「设置 → 通知 → Axis」重新开启。
 系统专注模式、静音和通知样式仍由用户的 iOS 设置决定。
 
 应用按设备本地日期为未来 14 天生成单次提醒，并保留最早的最多 60 条待发送习惯通知，
@@ -445,7 +455,7 @@ HTTP 公网网页仍只保证应用内提醒；安全上下文且浏览器支持
 Agent REST API 覆盖任务、项目、习惯打卡与复盘；在设置的「Agent API」中创建或撤销
 账号专用的只读／读写 Token。Swagger 为 `/api/docs`，OpenAPI JSON 为 `/api/openapi.json`，
 公开的 Agent 指南为 `/api/guide.md`，同内容的 Skill 下载地址为 `/api/skill.md`。
-构建会把 `docs/skills/nexus-api/SKILL.md` 复制到服务端 `dist/docs/agent-guide.md` 并装入镜像；本地开发直接读取源文档，缺少文档时返回 503。
+构建会把 `docs/skills/axis-api/SKILL.md` 复制到服务端 `dist/docs/agent-guide.md` 并装入镜像；本地开发直接读取源文档，缺少文档时返回 503。
 具体调用、幂等重试、ETag 和复盘时区规则见 [API.md](API.md)。Token 摘要和 24 小时幂等记录
 保存在 SQLite；部署／恢复仍需完整备份 data。业务 JSON 备份不包含 Token。
 
@@ -462,7 +472,7 @@ Agent REST API 覆盖任务、项目、习惯打卡与复盘；在设置的「Ag
 
 ## Workspace Agent 运行和恢复
 
-Nexus 后端直接连接 SSH 或 Kubernetes，无需部署独立 Runner。Docker 由所选 SSH 主机执行。新 Agent 使用目标环境已安装的 ACP 命令，普通终端 CLI 可通过 tmux 启动或关联。环境需要 sh、tmux，以及准备仓库／独立 worktree 时使用的 git。模型凭据由目标环境、SSH env 文件或容器 Secret 提供。
+Axis 后端直接连接 SSH 或 Kubernetes，无需部署独立 Runner。Docker 由所选 SSH 主机执行。新 Agent 使用目标环境已安装的 ACP 命令，普通终端 CLI 可通过 tmux 启动或关联。环境需要 sh、tmux，以及准备仓库／独立 worktree 时使用的 git。模型凭据由目标环境、SSH env 文件或容器 Secret 提供。
 
 直连 Kubernetes 在「设置 → Kubernetes 集群」（SSH 服务器之后）管理账号连接，也可在模板编辑中添加。选择连接时将集群的 Namespace 带入模板，已保存模板的显式 Namespace 保留。填写 HTTPS API 根地址、CA（可留空采用系统信任链）、Token 或成对客户端证书／私钥。集群须支持 v5 WebSocket exec（Kubernetes 1.29+）。所需 namespace Role 示例为以下规则，实际绑定到为该账号配置的 ServiceAccount。
 
@@ -481,9 +491,9 @@ rules:
 
 凭据不会返回给浏览器或进入 CRDT。`data/kubernetes/.key` 与同目录的账号密文文件必须一起备份。命名 Workspace 位于 root 文档，环境、组合创建意图及 Agent 消息／事件／报告位于 SQLite。升级继续停服备份完整 `data/`，不得只复制数据库而遗漏凭据密钥。
 
-Agent 必须能访问 Prompt 中的 Nexus URL。默认由 PUBLIC_ORIGIN 产生回调地址；部署环境变更时需核对从 SSH 主机、容器或 Pod 到这个地址的连通性。不要在 URL 中放入 API Token。
+Agent 必须能访问 Prompt 中的 Axis URL。默认由 PUBLIC_ORIGIN 产生回调地址；部署环境变更时需核对从 SSH 主机、容器或 Pod 到这个地址的连通性。不要在 URL 中放入 API Token。
 
-服务启动自动恢复排队的创建意图。已经就绪的 tmux Agent 在 Nexus 重启时保留有效执行凭据和状态，启动后先核对原 pane 身份，再恢复监测。ACP 连接随服务关闭，继续撤销凭据并按能力提供恢复或新开会话。发送中断的消息保留待核对，不自动重投。结束 Agent 保留工作目录，清理环境前先停止其中活动的 Agent。Kubernetes 连接的地址或 CA 变更需重新关联环境，更新 Token 可沿用原环境。
+服务启动自动恢复排队的创建意图。已经就绪的 tmux Agent 在 Axis 重启时保留有效执行凭据和状态，启动后先核对原 pane 身份，再恢复监测。ACP 连接随服务关闭，继续撤销凭据并按能力提供恢复或新开会话。发送中断的消息保留待核对，不自动重投。结束 Agent 保留工作目录，清理环境前先停止其中活动的 Agent。Kubernetes 连接的地址或 CA 变更需重新关联环境，更新 Token 可沿用原环境。
 
 事件记录按 Agent 限制为 16 MiB 或 20000 条，达到上限后需新建 Agent。每个账号的活动会话和远端通道有并发预算，返回 429 时先结束不用的会话再重试。普通 tmux 不提供可靠的结构化执行状态，应通过终端或工作报告确认结果。
 
@@ -494,9 +504,9 @@ Agent 必须能访问 Prompt 中的 Nexus URL。默认由 PUBLIC_ORIGIN 产生�
 
 Workspace 模板支持远程与执行侧本地仓库，基准分支 ref 可以是自定义开发分支。新建实例使用持久目录布局和独立 Git 分支；旧实例不移动已有工作目录。Docker 默认新建命名数据卷，Kubernetes 默认创建 PVC；集群角色需补充 PVC get/create/delete 权限。删除数据和销毁实例分开。
 
-新 SSH 工作目录默认为远端 `$HOME/.local/share/nexus/workspaces/<environment-id>/repo`，Agent 并行工作树位于相邻的 `nexus-agent/<worktreeName>`（旧 Agent 保留原有目录和分支），不会建在源 Git 仓库旁或切换源仓库分支。`workRoot` 是持久父目录，新实例追加自己的 ID。Linux 默认使用 `/var/lib/nexus/workspaces/<environment-id>/data`（仓库和工作树）与相邻 home；Docker／Kubernetes 默认是容器内 `/workspace/<environment-id>`。接口显示准备后解析的绝对路径，不能把它理解为 Nexus 服务容器的本地路径。
+新 SSH 工作目录默认为远端 `$HOME/.local/share/nexus/workspaces/<environment-id>/repo`，Agent 并行工作树位于相邻的 `nexus-agent/<worktreeName>`（旧 Agent 保留原有目录和分支），不会建在源 Git 仓库旁或切换源仓库分支。`workRoot` 是持久父目录，新实例追加自己的 ID。Linux 默认使用 `/var/lib/nexus/workspaces/<environment-id>/data`（仓库和工作树）与相邻 home；Docker／Kubernetes 默认是容器内 `/workspace/<environment-id>`。接口显示准备后解析的绝对路径，不能把它理解为 Axis 服务容器的本地路径。
 
-Linux 新用户预设需要在 SSH 控制主机上安装 git、tmux、sudo、用户管理和进程管理工具，并允许 Nexus 的管理连接非交互执行生成的受管用户管理脚本。执行用户由实例 ID 派生，没有 sudo 或 Docker 组权限。不要将管理连接凭据配置为 Agent 模型凭据。自定义 Linux 数据根及祖先需 root 持有且不可被普通用户写入。能力检查与失败日志会指出缺失工具；Nexus 不自动改变现有 SSH 账号的 sudo 策略。
+Linux 新用户预设需要在 SSH 控制主机上安装 git、tmux、sudo、用户管理和进程管理工具，并允许 Axis 的管理连接非交互执行生成的受管用户管理脚本。执行用户由实例 ID 派生，没有 sudo 或 Docker 组权限。不要将管理连接凭据配置为 Agent 模型凭据。自定义 Linux 数据根及祖先需 root 持有且不可被普通用户写入。能力检查与失败日志会指出缺失工具；Axis 不自动改变现有 SSH 账号的 sudo 策略。
 
 Linux 预设还需要 prlimit；当前以 `--nproc` 限制独立 UID 的进程数，默认 256，不实现 CPU／内存配额。CPU／内存限制使用 Docker 或 Kubernetes 运行方式；Kubernetes 的进程数限制由集群策略提供。实机验证前检查目标镜像／主机的工具、UID 权限、存储和资源控制能力。
 
@@ -536,7 +546,7 @@ SSH reset 本身不能证明 CLI 退出，也不能仅凭客户端错误断言 S
 
 ### Agent 首次读取成功后返回 401（2026-11-24）
 
-旧实现会在 Nexus 部署关闭服务时撤销 tmux Agent 凭据，即使远端 CLI 仍在运行；恢复连接又更换凭据，长期缓存旧 Token 的 Agent 会持续 401。当前版本区分 Nexus 控制连接与 tmux 进程生命周期，已就绪会话跨部署保留有效凭据，恢复相同 pane 时复用仍有效的文件；原子替换文件避免读到空白或半写入内容。
+旧实现会在 Axis 部署关闭服务时撤销 tmux Agent 凭据，即使远端 CLI 仍在运行；恢复连接又更换凭据，长期缓存旧 Token 的 Agent 会持续 401。当前版本区分 Axis 控制连接与 tmux 进程生命周期，已就绪会话跨部署保留有效凭据，恢复相同 pane 时复用仍有效的文件；原子替换文件避免读到空白或半写入内容。
 
 有效请求会续期，连续七天不使用后过期。停止／确认进程退出／身份变化仍撤销；已过期或撤销的 Token 不因重试而复活。初次升级时旧服务关闭逻辑仍会撤销，可在停服备份后迁移停服前仍有效、原 pane 未变化且仅因正常服务关闭而断开的 tmux 会话。只保留原 Token 的哈希及到期时间，不从历史备份恢复早已撤销的 Token。
 
@@ -561,7 +571,7 @@ SSH reset 本身不能证明 CLI 退出，也不能仅凭客户端错误断言 S
 
 ## 结构化 Agent 宿主（2026-11-27）
 
-Nexus 构建会生成 `apps/server/dist/agent-host.cjs`。新结构化 Agent 首次启动时，经已有的 SSH／Kubernetes exec 通道将宿主安装到 Workspace 持久根目录下 `.nexus-sessions/<agent-id>-<代次>/`。不需要额外公网端口，也不需要单独部署调度 Runner。
+Axis 构建会生成 `apps/server/dist/agent-host.cjs`。新结构化 Agent 首次启动时，经已有的 SSH／Kubernetes exec 通道将宿主安装到 Workspace 持久根目录下 `.nexus-sessions/<agent-id>-<代次>/`。不需要额外公网端口，也不需要单独部署调度 Runner。
 
 执行环境需要 Linux `/proc`、Node.js 18+（建议 22/24）及选择的产品：
 
@@ -574,22 +584,22 @@ SSH 可读取执行用户已有的 NVM default 来寻找 Node／CLI；不会安�
 
 ### Agent 执行网络与代理
 
-「设置 → 服务器 → 配置」支持 Agent 代理开关、URL 及 `NO_PROXY` 列表。它属于当前账号的 SSH 连接档案，保存到 `servers.agent_proxy`，完整 data 备份包含该配置。旧客户端省略 `agentProxy` 时保留配置，显式 `null` 才移除 Nexus 的代理注入。URL 支持 HTTP(S)／SOCKS5(H)，不接收用户名密码或查询参数；需认证的代理继续使用执行环境的私有 env 文件。
+「设置 → 服务器 → 配置」支持 Agent 代理开关、URL 及 `NO_PROXY` 列表。它属于当前账号的 SSH 连接档案，保存到 `servers.agent_proxy`，完整 data 备份包含该配置。旧客户端省略 `agentProxy` 时保留配置，显式 `null` 才移除 Axis 的代理注入。URL 支持 HTTP(S)／SOCKS5(H)，不接收用户名密码或查询参数；需认证的代理继续使用执行环境的私有 env 文件。
 
-SSH 和独立用户 Agent 启动时注入大小写两套 `HTTP_PROXY`、`HTTPS_PROXY`、`ALL_PROXY`、`NO_PROXY`；服务器显式代理配置优先于 env 文件中的代理变量。loopback 和 Nexus 的 PUBLIC_ORIGIN 主机自动绕过代理，保障任务 API 回调。未配置时沿用执行环境；关闭开关不会清空用户自行设置的环境变量。Nexus 服务及 SSH 连接本身不走此代理，已有 tmux pane 不被改写；Docker／Pod 用其可访问的地址单独配置 env／Secret。
+SSH 和独立用户 Agent 启动时注入大小写两套 `HTTP_PROXY`、`HTTPS_PROXY`、`ALL_PROXY`、`NO_PROXY`；服务器显式代理配置优先于 env 文件中的代理变量。loopback 和 Axis 的 PUBLIC_ORIGIN 主机自动绕过代理，保障任务 API 回调。未配置时沿用执行环境；关闭开关不会清空用户自行设置的环境变量。Axis 服务及 SSH 连接本身不走此代理，已有 tmux pane 不被改写；Docker／Pod 用其可访问的地址单独配置 env／Secret。
 
 SSH 的非交互启动不调用 `.bashrc` 中手动定义的 `proxy on`。`failed to refresh available models: request timed out` 是 Codex 模型目录诊断；需结合真实 turn 和网络情况判断。若同时出现 `Reconnecting... waiting for network`，在执行用户环境核对目标模型地址及代理。更改配置不会热更新已运行进程：先取消当前执行并确认回执，再结束 Agent、恢复原会话；不创建替代 Task、不自动重发初始指令。未知投递须先核对结果，不能绕过保护。
 
-宿主通过所属 UID 的私有 Unix socket 通信；目录 0700，配置、Token 与状态文件 0600。不同 Nexus 账号的 SSH Workspace 不能共用同一 machine-id + UID；已有远端凭据本身仍决定 OS 权限。共享执行身份时应改为独立用户／容器／Pod，而不是仅更改显示名称。
+宿主通过所属 UID 的私有 Unix socket 通信；目录 0700，配置、Token 与状态文件 0600。不同 Axis 账号的 SSH Workspace 不能共用同一 machine-id + UID；已有远端凭据本身仍决定 OS 权限。共享执行身份时应改为独立用户／容器／Pod，而不是仅更改显示名称。
 
 故障排查按以下顺序进行，避免重复执行：
 
 1. 查看 Agent 错误和启动日志，区分安装／登录失败、执行失败及仅连接中断。
-2. Nexus 重启优先重新连接原宿主；凭据文件与有效 Token 保留，不重放初始消息。
+2. Axis 重启优先重新连接原宿主；凭据文件与有效 Token 保留，不重放初始消息。
 3. 宿主也重启且原生进程尚存时，自动恢复会被阻止。核对原进程／目录；需要结束时使用“结束 Agent”，等待实际退出确认。
 4. 未知投递在工作台核对为执行结束／中断后才能继续队列；核对不回滚已发生的代码修改。
 5. state.json 损坏时不要删除它“尝试恢复”；保留现场、核对进程与原生历史，避免创建重复工作。
-6. 多 Agent 使用独立 worktree。共享目录的运行租约只约束 Nexus 管理的写入者，不能阻止用户在外部 Shell 修改文件。
+6. 多 Agent 使用独立 worktree。共享目录的运行租约只约束 Axis 管理的写入者，不能阻止用户在外部 Shell 修改文件。
 
 备份除服务端完整 `data/` 外，还需按实际存储备份 Workspace 根目录、其 Git 公共目录、Provider 配置及宿主状态。服务端数据备份不包含远端工作目录。
 

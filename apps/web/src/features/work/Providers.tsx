@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from "react";
-import { Button, Dialog, DialogContent, SelectField } from "@nexus/ui";
-import type { ProviderInstance } from "@nexus/core";
-import { currentStore, useNexus } from "@nexus/crdt";
+import { Button, Dialog, DialogContent, SelectField } from "@axis/ui";
+import type { ProviderInstance } from "@axis/core";
+import { currentStore, useAxis } from "@axis/crdt";
 import { agentWorkspaceApi } from "@/shared/agentWorkspaceApi";
 export function Providers() {
-  const store = useNexus();
+  const store = useAxis();
   const [values, setValues] = useState<ProviderInstance[]>([]),
     [draft, setDraft] = useState<Partial<ProviderInstance>>(),
     [error, setError] = useState(""),

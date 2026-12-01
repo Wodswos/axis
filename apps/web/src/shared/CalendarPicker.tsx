@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
-import { cn, Popover, PopoverContent, PopoverTrigger } from '@nexus/ui';
-import { addDays, dateFromDayKey, dayKeyOf, startOfWeek } from '@nexus/core';
-import { useNexusData } from '@nexus/crdt';
+import { cn, Popover, PopoverContent, PopoverTrigger } from '@axis/ui';
+import { addDays, dateFromDayKey, dayKeyOf, startOfWeek } from '@axis/core';
+import { useAxisData } from '@axis/crdt';
 
 const validDate = (value: string) =>
   /^\d{4}-\d{2}-\d{2}$/.test(value) &&
@@ -19,7 +19,7 @@ interface CalendarPickerProps {
 
 /** A local-date calendar; no UTC parsing, so selecting a day does not shift with timezone or DST. */
 export function CalendarPicker({ value, onChange, min, max, range }: CalendarPickerProps) {
-  const { settings } = useNexusData();
+  const { settings } = useAxisData();
   const initial = validDate(value) ? dateFromDayKey(value) : new Date();
   const [month, setMonth] = useState(() => new Date(initial.getFullYear(), initial.getMonth(), 1));
   const [focusDay, setFocusDay] = useState(() => dayKeyOf(initial));

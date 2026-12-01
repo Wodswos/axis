@@ -56,7 +56,7 @@ async function device(user: typeof a) {
   return { ws, doc, received: () => received };
 }
 beforeAll(async () => {
-  dir = mkdtempSync(join(tmpdir(), 'cortex-integration-'));
+  dir = mkdtempSync(join(tmpdir(), 'axis-integration-'));
   mkdirSync(join(dir, 'bin'));
   writeFileSync(join(dir, 'bin', 'ssh'), `#!${process.execPath}\n` + String.raw`
 const {execFileSync} = require('node:child_process');
@@ -74,7 +74,7 @@ if (process.argv.at(-1).includes('attach-session')) {
   child.stderr!.on('data', (bytes) => { diagnostics += bytes.toString(); });
   await new Promise<void>((resolve, reject) => {
     const timeout = setTimeout(() => reject(new Error(`Server startup failed: ${diagnostics}`)), 10000);
-    child.stdout!.on('data', (bytes) => { const match = /Nexus server on :(\d+)/.exec(bytes.toString()); if (match) { base = `http://127.0.0.1:${match[1]}`; clearTimeout(timeout); resolve(); } });
+    child.stdout!.on('data', (bytes) => { const match = /Axis server on :(\d+)/.exec(bytes.toString()); if (match) { base = `http://127.0.0.1:${match[1]}`; clearTimeout(timeout); resolve(); } });
     child.once('exit', () => { clearTimeout(timeout); reject(new Error(`Server exited: ${diagnostics}`)); });
   });
   const first = await request('/api/auth/register', '', { username: 'alice', password: 'fixture-password' });

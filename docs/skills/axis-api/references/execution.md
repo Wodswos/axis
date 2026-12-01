@@ -1,6 +1,6 @@
 # 创建受管 Workspace／Agent
 
-业务 Task、命名模板（workspaceId）、实际执行实例（environmentId）、执行会话（agentId）是四个独立对象。Codex 本地 checkout 或聊天工作树不自动被 Nexus 管理。
+业务 Task、命名模板（workspaceId）、实际执行实例（environmentId）、执行会话（agentId）是四个独立对象。Codex 本地 checkout 或聊天工作树不自动被 Axis 管理。
 
 ## 授权与发现
 
@@ -30,7 +30,7 @@
 
 Git 任务并行执行采用 worktree:true 和不重复的 worktreeName；它与非空 directory 互斥。非 Git 工作不强行创建 worktree。需要核对路径时，POST `/api/v1/workspaces/{taskId}/preview`，传 worktreeName，以及现有 environmentId，或新环境 config 和与 launch 相同的 requestId。预览是只读，SSH 可能需访问远端 HOME；不能把预览失败的占位值当成实际目录。
 
-Nexus 记录的目录是执行机器／容器中的目录，不是 API 服务容器本地路径。执行环境必须已有 Node、选择的 CLI／SDK 和模型／Git 凭据。接口握手、queued 或 ready 不证明模型已完成任务。
+Axis 记录的目录是执行机器／容器中的目录，不是 API 服务容器本地路径。执行环境必须已有 Node、选择的 CLI／SDK 和模型／Git 凭据。接口握手、queued 或 ready 不证明模型已完成任务。
 
 ## 追踪到真实执行状态
 
@@ -40,4 +40,4 @@ Nexus 记录的目录是执行机器／容器中的目录，不是 API 服务容
 4. 后续工作经 `/messages` 发送，requestId 幂等。结果 unknown／待核对时停止重发并指出需要在工作台核对；不能换 ID 绕过保护。
 5. Agent 的 report 自动创建交付文档并回填 TODO；用户授权完成整个 Task 时另外走业务 `/close`。停止 Agent、取消轮次、工具审批、恢复未知投递和删除环境继续使用网页登录入口，execute API 不开放这些控制。
 
-执行接口每账号每分钟 120 次。新会话采用持久宿主，Nexus 部署／连接中断会恢复控制连接，不自动重发初始任务。普通工作 Token 不传入 Prompt、代码或日志，Nexus 会为被启动的 Agent 单独注入绑定凭据。
+执行接口每账号每分钟 120 次。新会话采用持久宿主，Axis 部署／连接中断会恢复控制连接，不自动重发初始任务。普通工作 Token 不传入 Prompt、代码或日志，Axis 会为被启动的 Agent 单独注入绑定凭据。

@@ -14,7 +14,7 @@ const payload = async <T = WorkspaceProfile>(response: Response): Promise<T> => 
 const cleanups: (() => void)[] = [];
 afterEach(() => { while (cleanups.length) cleanups.pop()!(); });
 function fixture() {
-  const dir = mkdtempSync(join(tmpdir(), 'nexus-profiles-')), db = new DB(dir), server = createServer(), app = new Hono();
+  const dir = mkdtempSync(join(tmpdir(), 'axis-profiles-')), db = new DB(dir), server = createServer(), app = new Hono();
   const sync = setupSync(server, db, () => null);
   setupWorkspaceProfiles(app, db, () => sync, c => c.req.header('test-user') ?? null);
   cleanups.push(() => { sync.close(); server.close(); db.close(); rmSync(dir, { recursive: true, force: true }); });

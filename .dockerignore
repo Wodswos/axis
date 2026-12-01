@@ -13,7 +13,7 @@ apps/desktop
 apps/mobile
 *.md
 !docs/skills/
-!docs/skills/nexus-api/
-!docs/skills/nexus-api/SKILL.md
-!docs/skills/nexus-api/references/
-!docs/skills/nexus-api/references/*.md
+!docs/skills/axis-api/
+!docs/skills/axis-api/SKILL.md
+!docs/skills/axis-api/references/
+!docs/skills/axis-api/references/*.md

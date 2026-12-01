@@ -270,7 +270,7 @@ test("Agent-first creation uses a per-Agent template override and preserves proj
   expect(branch).not.toBe(second.config.branch);
   await dialog
     .getByLabel("Workspace 工作分支", { exact: true })
-    .fill("nexus/design-review");
+    .fill("axis/design-review");
   await expect(dialog.getByText("本轮目标与验收", { exact: true })).toHaveCount(
     0,
   );
@@ -283,7 +283,7 @@ test("Agent-first creation uses a per-Agent template override and preserves proj
     localRepository: "/sources/project",
     source: "local",
     workRoot: "/workspaces",
-    branch: "nexus/design-review",
+    branch: "axis/design-review",
     session: "",
   });
   expect(launch.agent).toMatchObject({ workspaceId: "template-other" });

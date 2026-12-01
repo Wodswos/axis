@@ -9,7 +9,7 @@ import { EMPTY_WORKSPACE, type WorkspaceConfig, type WorkspaceEnvironment } from
 const cleanup: (() => void)[] = [];
 afterEach(() => { while (cleanup.length) cleanup.pop()!(); });
 function fixture() {
-  const dir = mkdtempSync(join(tmpdir(), 'nexus-preview-')), db = new DB(dir);
+  const dir = mkdtempSync(join(tmpdir(), 'axis-preview-')), db = new DB(dir);
   const calls: { command: string; input?: string }[] = [];
   const config: WorkspaceConfig = { ...EMPTY_WORKSPACE, serverId: 'host' };
   const service = new WorkspaceService(db, { resolve: userId => ({ userId, host: 'fixture', password: '', sshDir: dir }) }, (userId, taskId) => {
@@ -17,7 +17,7 @@ function fixture() {
     return { config, title: 'Task' };
   }, async (_connection, command, options) => {
     calls.push({ command, input: options?.input });
-    return { code: 0, stdout: 'NEXUS_HOME=/home/remote-user\n', stderr: '' };
+    return { code: 0, stdout: 'AXIS_HOME=/home/remote-user\n', stderr: '' };
   });
   service.close(); // No asynchronous runtime preparation in this read-only contract test.
   cleanup.push(() => { db.close(); rmSync(dir, { recursive: true, force: true }); });
@@ -31,7 +31,7 @@ describe('read-only Workspace path preview', () => {
     const preview = await service.preview('alice', taskId, { requestId, config: settings, worktreeName: 'feature-123' });
     expect(db.workspaceRecords('alice', 'environment')).toHaveLength(0);
     expect(calls).toHaveLength(runtime === 'ssh' ? 1 : 0);
-    if (runtime === 'ssh') expect(calls[0]).toMatchObject({ command: 'sh -s', input: expect.stringContaining('NEXUS_HOME=') });
+    if (runtime === 'ssh') expect(calls[0]).toMatchObject({ command: 'sh -s', input: expect.stringContaining('AXIS_HOME=') });
     expect(JSON.stringify(calls)).not.toMatch(/mkdir|clone|worktree add|kubectl|docker/);
     expect(preview.directory).toBe(`${preview.workRoot}/nexus-agent/feature-123`);
     expect(preview.branch).toBe('nexus-agent/feature-123');

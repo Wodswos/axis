@@ -16,7 +16,7 @@ const commandQueue = new SshCommandQueue();
 function sshEnvironment(connection: SshConnection): [NodeJS.ProcessEnv, () => void] {
   const env: NodeJS.ProcessEnv = { PATH: process.env.PATH, LANG: 'C.UTF-8' };
   if (!connection.password) return [env, () => {}];
-  const path = join(tmpdir(), `cortex-askpass-${randomBytes(16).toString('hex')}`);
+  const path = join(tmpdir(), `axis-askpass-${randomBytes(16).toString('hex')}`);
   writeFileSync(path, `#!/bin/sh\nprintf '%s\\n' ${shellQuote(connection.password)}\n`, { mode: 0o700, flag: 'wx' });
   Object.assign(env, { SSH_ASKPASS: path, SSH_ASKPASS_REQUIRE: 'force', DISPLAY: ':none' });
   return [env, () => { try { unlinkSync(path); } catch { /* already removed */ } }];

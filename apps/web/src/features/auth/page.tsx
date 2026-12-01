@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
-import { Check, LogIn, UserPlus, HardDrive } from 'lucide-react';
-import { Button, Input, Badge, Spinner } from '@nexus/ui';
+import { LogIn, UserPlus, HardDrive } from 'lucide-react';
+import { BrandLogo, Button, Input, Badge, Spinner } from '@axis/ui';
 import { useAuth } from '@/app/auth';
 
 export default function LoginPage() {
@@ -45,10 +45,8 @@ export default function LoginPage() {
     <div data-testid="login-scroll" className="relative z-10 flex h-full flex-col overflow-y-auto px-4 py-6">
       <div className="mx-auto my-auto w-full max-w-sm shrink-0">
         <div className="mb-8 flex flex-col items-center gap-3">
-          <div className="flex h-16 w-16 items-center justify-center rounded-[var(--radius-lg)] gradient-bg shadow-md">
-            <Check className="h-8 w-8 text-inverse" />
-          </div>
-          <h1 className="text-xl font-semibold">Nexus</h1>
+          <BrandLogo animated className="h-16 w-16 rounded-[var(--radius-lg)] shadow-md ring-1 ring-[var(--brand-logo-outline)]" />
+          <h1 className="text-xl font-semibold">Axis</h1>
           <p className="text-xs text-muted">local-first · 多端同步 · 你的效能中枢</p>
         </div>
 

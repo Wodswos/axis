@@ -1,5 +1,5 @@
 {
-  "name": "@nexus/e2e",
+  "name": "@axis/e2e",
   "version": "0.1.0",
   "private": true,
   "scripts": {

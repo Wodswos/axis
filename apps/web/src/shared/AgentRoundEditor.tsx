@@ -1,6 +1,6 @@
 import React from 'react';
-import { SelectField } from '@nexus/ui';
-import type { AgentRoundInput } from '@nexus/core';
+import { SelectField } from '@axis/ui';
+import type { AgentRoundInput } from '@axis/core';
 export const roundKinds = { auto: 'Agent 自主判断', clarify: '澄清范围', design: '设计方案', explore: '探索验证', implement: '实现', deliver: '交付' } as const;
 export const emptyRound = (): AgentRoundInput => ({ kind: 'auto', objective: '', expectedOutcome: '', acceptanceCriteria: [] });
 const field = 'w-full rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs leading-6 outline-none focus:border-[var(--accent-solid)]';

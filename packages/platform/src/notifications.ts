@@ -69,7 +69,7 @@ export function notify(title: string, body?: string): void {
   }
   if (!notifSupported() || Notification.permission !== 'granted') return;
   try {
-    new Notification(title, { body, icon: '/icons/icon-192.png', tag: 'cortex', silent: false });
+    new Notification(title, { body, icon: '/icons/icon-192.png', tag: 'axis', silent: false });
   } catch {
     /* PWA/SW 场景失败静默 */
   }
@@ -118,7 +118,7 @@ function notificationId(key: string, used: Set<number>): number {
 }
 let latestReconcile = 0;
 let reconciliation = Promise.resolve();
-/** Replace only Nexus habit requests. Queueing prevents account-change races;
+/** Replace only Axis habit requests. Queueing prevents account-change races;
  * successful schedule receipts prevent repeats after a delivered alert is cleared. */
 export function reconcileHabitNotifications(ownerId: string | null, plans: HabitNotificationPlan[]): Promise<void> {
   if (!nativeNotifSupported()) return Promise.resolve();

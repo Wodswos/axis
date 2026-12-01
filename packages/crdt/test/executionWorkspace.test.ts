@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
-import { resolveWorkspace } from '@nexus/core';
-import { NexusStore } from '../src/store';
+import { resolveWorkspace } from '@axis/core';
+import { AxisStore } from '../src/store';
 
 describe('execution workspace persistence', () => {
   it('merges independent fields and preserves JSON, binary snapshots and undo', () => {
-    const a = new NexusStore('u'),
-      b = new NexusStore('u'),
-      json = new NexusStore('u'),
-      binary = new NexusStore('u');
+    const a = new AxisStore('u'),
+      b = new AxisStore('u'),
+      json = new AxisStore('u'),
+      binary = new AxisStore('u');
     try {
       const parent = a.createProject('Project');
       const leaf = a.createTask({
@@ -61,7 +61,7 @@ describe('execution workspace persistence', () => {
   });
 
   it('checks conflicts and invalid input before any CRDT writes, and accepts legacy backups', () => {
-    const store = new NexusStore('u');
+    const store = new AxisStore('u');
     try {
       store.importJSON({ tasks: [{ id: 'legacy', title: 'legacy' }] });
       expect(store.getData().workspaces).toEqual([]);

@@ -3,7 +3,7 @@ import { TaskAgentBadge } from '@/shared/TaskAgentBadge';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { GripHorizontal, Link2, Trash2, Unlink, Check, Clock } from 'lucide-react';
-import { cn, Badge } from '@nexus/ui';
+import { cn, Badge } from '@axis/ui';
 import {
   ScheduleEvent,
   EventKind,
@@ -15,8 +15,8 @@ import {
   activeTasks,
   isStructural,
   compareTaskPriority,
-} from '@nexus/core';
-import { useNexus, useNexusData } from '@nexus/crdt';
+} from '@axis/core';
+import { useAxis, useAxisData } from '@axis/crdt';
 import { useTaskViewData } from '../useTaskViewData';
 import { useUI } from '@/state/ui';
 import { useTimer } from '@/focus/timer';
@@ -51,8 +51,8 @@ export function DayView({
   onCreateTask?: (dueAt: number, event: React.PointerEvent) => void;
 }) {
   const data = useTaskViewData({ ancestors: false });
-  const allData = useNexusData();
-  const store = useNexus();
+  const allData = useAxisData();
+  const store = useAxis();
   const ui = useUI();
   const navigate = useNavigate();
   const timerStart = useTimer((s) => s.start);

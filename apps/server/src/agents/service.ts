@@ -288,7 +288,7 @@ function origin(value: string): string {
   try {
     url = new URL(value);
   } catch {
-    throw new WorkspaceError("请配置 Agent 可以访问的 Nexus URL");
+    throw new WorkspaceError("请配置 Agent 可以访问的 Axis URL");
   }
   if (
     !["http:", "https:"].includes(url.protocol) ||
@@ -297,7 +297,7 @@ function origin(value: string): string {
     url.search ||
     url.hash
   )
-    throw new WorkspaceError("Nexus URL 格式无效");
+    throw new WorkspaceError("Axis URL 格式无效");
   return url.origin;
 }
 
@@ -390,7 +390,7 @@ export class AgentService {
         live.userId,
         id.slice(live.userId.length + 1),
       );
-      // tmux owns the CLI lifetime. Detaching Nexus must not revoke credentials
+      // tmux owns the CLI lifetime. Detaching Axis must not revoke credentials
       // still in use by that process; explicit stop/exit still revokes them.
       const persistent =
         agent &&
@@ -1047,7 +1047,7 @@ export class AgentService {
       if (input.mode === "codex") {
         const info = await rpc.call(
           "initialize",
-          { clientInfo: { name: "nexus-probe", version: "1.0" } },
+          { clientInfo: { name: "axis-probe", version: "1.0" } },
           8000,
         );
         rpc.notify("initialized", {});
@@ -1064,7 +1064,7 @@ export class AgentService {
         "initialize",
         {
           protocolVersion: 1,
-          clientInfo: { name: "nexus-connection-check", version: "0.5.0" },
+          clientInfo: { name: "axis-connection-check", version: "0.5.0" },
           clientCapabilities: {
             fs: { readTextFile: false, writeTextFile: false },
             terminal: false,
@@ -1695,7 +1695,7 @@ export class AgentService {
       agent.hostGeneration = (agent.hostGeneration ?? 1) + 1;
       if (agent.ownedPane && agent.state === "stopped") agent.pane = undefined;
       this.event(userId, id, "status", "开始新的远端会话，历史记录继续保留");
-      const prompt = `这是 Nexus 任务的新会话。通过 ${agent.callbackOrigin}/api/agent-context/${id}?taskId=${encodeURIComponent(agent.taskId)} 读取最新任务上下文，认证使用 NEXUS_AGENT_TOKEN 或 NEXUS_AGENT_TOKEN_FILE。先核对远端文件与历史结果，旧会话的执行可能已经发生；不要自动重放历史指令。请等待用户的新消息。完成后使用上下文中的报告接口回写执行记录。`;
+      const prompt = `这是 Axis 任务的新会话。通过 ${agent.callbackOrigin}/api/agent-context/${id}?taskId=${encodeURIComponent(agent.taskId)} 读取最新任务上下文，认证使用 NEXUS_AGENT_TOKEN 或 NEXUS_AGENT_TOKEN_FILE。先核对远端文件与历史结果，旧会话的执行可能已经发生；不要自动重放历史指令。请等待用户的新消息。完成后使用上下文中的报告接口回写执行记录。`;
       this.addMessage(userId, agent, `bootstrap-${randomUUID()}`, prompt);
     }
     agent.stage = "environment";
@@ -2391,7 +2391,7 @@ export class AgentService {
     const result = await this.workspaces.executeInEnvironment(
       userId,
       agent.environmentId,
-      `cd -- ${q(agent.directory)} && git -c core.fsmonitor=false status --porcelain=v1 && printf '\\n---NEXUS_DIFF---\\n' && git --no-pager -c core.fsmonitor=false diff HEAD --no-ext-diff --no-textconv --stat && printf '\\n---NEXUS_PATCH---\\n' && git --no-pager diff HEAD --no-ext-diff --no-textconv -- .`,
+      `cd -- ${q(agent.directory)} && git -c core.fsmonitor=false status --porcelain=v1 && printf '\\n---AXIS_DIFF---\\n' && git --no-pager -c core.fsmonitor=false diff HEAD --no-ext-diff --no-textconv --stat && printf '\\n---AXIS_PATCH---\\n' && git --no-pager diff HEAD --no-ext-diff --no-textconv -- .`,
       undefined,
       undefined,
       15000,
@@ -3349,7 +3349,7 @@ export class AgentService {
       .agentMessages<AgentMessage>(userId, agent.id)
       .find((m) => m.id === agent.initialMessageId);
     if (initial?.state === "queued") {
-      initial.text += `\n本会话的 Nexus API 凭据文件位于 ${tokenFile}，请读取文件作为 Bearer Token；不要输出文件内容。`;
+      initial.text += `\n本会话的 Axis API 凭据文件位于 ${tokenFile}，请读取文件作为 Bearer Token；不要输出文件内容。`;
       this.db.saveAgentMessage(userId, initial);
     }
   }
@@ -3363,12 +3363,12 @@ export class AgentService {
       agent.environmentId,
       [
         `test "$(tmux display-message -p -t ${q(pane.id)} '#{pane_pid} #{pid}')" = ${q(`${pane.pid} ${pane.serverPid}`)}`,
-        `tmux display-message -p -t ${q(pane.id)} 'NEXUS_EXIT=#{pane_dead_status}'`,
+        `tmux display-message -p -t ${q(pane.id)} 'AXIS_EXIT=#{pane_dead_status}'`,
         `tmux capture-pane -p -S -40 -t ${q(pane.id)}`,
       ].join(" && "),
     );
-    const status = /^NEXUS_EXIT=(\d+)$/m.exec(output)?.[1];
-    const detail = redact(output.replace(/^NEXUS_EXIT=.*\n?/, "").trim()).slice(
+    const status = /^AXIS_EXIT=(\d+)$/m.exec(output)?.[1];
+    const detail = redact(output.replace(/^AXIS_EXIT=.*\n?/, "").trim()).slice(
       -4000,
     );
     if (detail)

@@ -162,10 +162,10 @@ export class WorkspaceService {
     try { await operation; } finally { this.verifyingIdentities.delete(cacheKey); }
   }
   private async verifyExecutionIdentity(userId: string, environment: WorkspaceEnvironment, cacheKey: string): Promise<void> {
-    const identity=await this.execute(userId,environment,"printf 'NEXUS_UID=%s\\n' \"$(id -u)\"; printf 'NEXUS_MACHINE='; cat /etc/machine-id 2>/dev/null || hostname");
-    const uid=/^NEXUS_UID=(\d+)$/m.exec(identity)?.[1],machine=/^NEXUS_MACHINE=(.+)$/m.exec(identity)?.[1];
+    const identity=await this.execute(userId,environment,"printf 'AXIS_UID=%s\\n' \"$(id -u)\"; printf 'AXIS_MACHINE='; cat /etc/machine-id 2>/dev/null || hostname");
+    const uid=/^AXIS_UID=(\d+)$/m.exec(identity)?.[1],machine=/^AXIS_MACHINE=(.+)$/m.exec(identity)?.[1];
     if(!uid||!machine)throw new WorkspaceError('无法确认执行身份，未启动 Agent',409);
-    if(!this.db.claimExecutionIdentity(fingerprint([machine.trim(),uid]),userId))throw new WorkspaceError('此执行用户已被另一个 Nexus 账号使用；请配置独立 SSH 用户或隔离的容器／Pod',409);
+    if(!this.db.claimExecutionIdentity(fingerprint([machine.trim(),uid]),userId))throw new WorkspaceError('此执行用户已被另一个 Axis 账号使用；请配置独立 SSH 用户或隔离的容器／Pod',409);
     this.verifiedIdentities.set(cacheKey,Date.now());
   }
   beginCleanup(userId: string, id: string) {
@@ -327,11 +327,11 @@ export class WorkspaceService {
     const config = environment.config;
     if (config.workRoot) return `${config.workRoot.replace(/\/$/, '')}/${environment.id}`;
     if (!['ssh', 'linux-user'].includes(config.runtime)) return `/workspace/${environment.id}`;
-    const output = await this.executeInEnvironment(userId, environment.id, 'sh -s', `set -eu\nprintf 'NEXUS_HOME=%s\\n' "\${HOME:?}"\n`, signal, 12000);
+    const output = await this.executeInEnvironment(userId, environment.id, 'sh -s', `set -eu\nprintf 'AXIS_HOME=%s\\n' "\${HOME:?}"\n`, signal, 12000);
     return `${this.homeFromOutput(output)}/.local/share/nexus/workspaces/${environment.id}`;
   }
   private homeFromOutput(output: string): string {
-    const home = /^NEXUS_HOME=(.+)$/m.exec(output)?.[1];
+    const home = /^AXIS_HOME=(.+)$/m.exec(output)?.[1];
     if (!home?.startsWith('/') || /[\0\r\n]/.test(home)) throw new WorkspaceError('无法确定远端用户目录，请配置 Workspace 持久化工作根目录');
     return home.replace(/\/$/, '');
   }
@@ -359,7 +359,7 @@ export class WorkspaceService {
         initializeWorkspaceLayout(transient);
         workRoot = transient.workRoot || '';
         if (!workRoot) {
-          const result = await this.run(this.connection(userId, config), 'sh -s', { input: `set -eu\nprintf 'NEXUS_HOME=%s\\n' "\${HOME:?}"\n`, timeoutMs: 12000 });
+          const result = await this.run(this.connection(userId, config), 'sh -s', { input: `set -eu\nprintf 'AXIS_HOME=%s\\n' "\${HOME:?}"\n`, timeoutMs: 12000 });
           if (result.code) throw new WorkspaceError('无法读取远端用户目录，请检查 SSH 连接', 502);
           workRoot = `${this.homeFromOutput(result.stdout)}/.local/share/nexus/workspaces/${id}`;
         }
@@ -400,7 +400,7 @@ export class WorkspaceService {
       state: 'queued',
       managed: true,
       resourceId: config.runtime === 'ssh' ? '' : `nexus-${id}`,
-      session: `nexus-${id.replaceAll('-', '').slice(0, 16)}`,
+      session: `axis-${id.replaceAll('-', '').slice(0, 16)}`,
       directory: config.directory,
       createdAt: time,
       updatedAt: time,
@@ -877,7 +877,7 @@ export class WorkspaceService {
     const pausedDocker = environment.config.runtime === 'docker' && environment.state === 'paused';
     if (!pausedDocker && !environment.storage) throw new WorkspaceError('环境未运行且没有可重新挂载的持久存储，请先恢复或明确放弃数据', 409);
     const originalId = environment.resourceId, originalUid = environment.resourceUid;
-    const helperName = `nexus-check-${randomUUID().replaceAll('-', '')}`;
+    const helperName = `axis-check-${randomUUID().replaceAll('-', '')}`;
     let acquired = false, helperAttempted = false;
     try {
       if (pausedDocker) {
@@ -916,7 +916,7 @@ export class WorkspaceService {
   }
   private async resolveLayoutRoot(userId: string, environment: WorkspaceEnvironment, preparing = false) {
     if (environment.layoutVersion !== 2 || environment.config.runtime !== 'ssh' || environment.workRoot) return;
-    const output = await this.execute(userId, environment, 'printf \'NEXUS_HOME=%s\\n\' "${HOME:?}"');
+    const output = await this.execute(userId, environment, 'printf \'AXIS_HOME=%s\\n\' "${HOME:?}"');
     const root = `${this.homeFromOutput(output)}/.local/share/nexus/workspaces/${environment.id}`;
     if (!preparing) await this.execute(userId, environment, 'sh -s', [
       'set -eu', `root=${shellQuote(root)}`,
@@ -939,7 +939,7 @@ export class WorkspaceService {
   async deleteData(userId: string, id: string, confirm: boolean, force = false, cleanup = false): Promise<WorkspaceEnvironment> {
     const environment = this.environment(userId, id);
     if (!confirm) throw new WorkspaceError('删除数据需要明确确认', 400);
-    if (!environment.managed) throw new WorkspaceError('外部环境的数据不由 Nexus 删除', 409);
+    if (!environment.managed) throw new WorkspaceError('外部环境的数据不由 Axis 删除', 409);
     if (environment.dataDeletedAt) return environment;
     if (!environment.layoutVersion && ['ssh','linux-user'].includes(environment.config.runtime)) throw new WorkspaceError('旧主机环境没有受管目录标记，请手动核对和清理数据', 409);
     this.assertNoAgents(userId, environment, cleanup);
@@ -1055,6 +1055,7 @@ export class WorkspaceService {
     let log = '';
     try {
       await this.resolveLayoutRoot(userId, environment, true);
+      // Keep deterministic names stable: stored Docker resource IDs may be hashes.
       if (!['ssh', 'linux-user'].includes(environment.config.runtime))
         environment.resourceId = `nexus-${environment.id}`;
       if (this.isDirect(environment.config)) {
@@ -1072,7 +1073,7 @@ export class WorkspaceService {
           300000,
         );
         if (environment.config.runtime === 'linux-user') {
-          const uid = Number(/^NEXUS_UID=(\d+)$/m.exec(log)?.[1]);
+          const uid = Number(/^AXIS_UID=(\d+)$/m.exec(log)?.[1]);
           if (!Number.isSafeInteger(uid) || uid < 1) throw new WorkspaceError('Linux 用户 UID 无法确认', 502);
           if (environment.executionUid && environment.executionUid !== uid) throw new WorkspaceError('Linux 用户 UID 已变化', 409);
           environment.executionUid = uid;
@@ -1093,15 +1094,15 @@ export class WorkspaceService {
         signal,
         600000,
       );
-      environment.directory = /^NEXUS_DIRECTORY=(.*)$/m.exec(log)?.[1] ?? environment.config.directory;
-      if (environment.storage?.kind === 'docker-volume') environment.storage.uid = /^NEXUS_VOLUME_UID=(.*)$/m.exec(log)?.[1] || environment.storage.uid;
-      if (environment.storage?.kind === 'pvc' && !this.isDirect(environment.config)) environment.storage.uid = /^NEXUS_PVC_UID=(.*)$/m.exec(log)?.[1] || environment.storage.uid;
+      environment.directory = /^AXIS_DIRECTORY=(.*)$/m.exec(log)?.[1] ?? environment.config.directory;
+      if (environment.storage?.kind === 'docker-volume') environment.storage.uid = /^AXIS_VOLUME_UID=(.*)$/m.exec(log)?.[1] || environment.storage.uid;
+      if (environment.storage?.kind === 'pvc' && !this.isDirect(environment.config)) environment.storage.uid = /^AXIS_PVC_UID=(.*)$/m.exec(log)?.[1] || environment.storage.uid;
       if (environment.layoutVersion === 2) {
-        environment.workRoot = /^NEXUS_ROOT=(.*)$/m.exec(log)?.[1] ?? environment.workRoot;
-        environment.branch = /^NEXUS_BRANCH=(.*)$/m.exec(log)?.[1] ?? environment.branch;
-        environment.baseCommit = /^NEXUS_BASE_COMMIT=([a-f0-9]{40,64})$/m.exec(log)?.[1] ?? environment.baseCommit;
-        environment.baseRef = /^NEXUS_BASE_REF=(.*)$/m.exec(log)?.[1] ?? environment.baseRef;
-        environment.prTarget = /^NEXUS_PR_TARGET=(.*)$/m.exec(log)?.[1] ?? environment.prTarget;
+        environment.workRoot = /^AXIS_ROOT=(.*)$/m.exec(log)?.[1] ?? environment.workRoot;
+        environment.branch = /^AXIS_BRANCH=(.*)$/m.exec(log)?.[1] ?? environment.branch;
+        environment.baseCommit = /^AXIS_BASE_COMMIT=([a-f0-9]{40,64})$/m.exec(log)?.[1] ?? environment.baseCommit;
+        environment.baseRef = /^AXIS_BASE_REF=(.*)$/m.exec(log)?.[1] ?? environment.baseRef;
+        environment.prTarget = /^AXIS_PR_TARGET=(.*)$/m.exec(log)?.[1] ?? environment.prTarget;
         if (environment.storage?.kind === 'directory') environment.storage.mountRoot = environment.workRoot || '';
       }
       if (environment.config.terminalPolicy!=='on-demand' && !(await this.panes(userId, environment)).some((pane) => !pane.dead))

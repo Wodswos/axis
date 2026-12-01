@@ -1,15 +1,15 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { SlidersHorizontal } from 'lucide-react';
-import { cn, SelectField } from '@nexus/ui';
-import { useNexusData } from '@nexus/crdt';
+import { cn, SelectField } from '@axis/ui';
+import { useAxisData } from '@axis/crdt';
 import { readTaskFilters, readTaskSort, selectWorkspaceTasks, TASK_STATUSES, TASK_PRIORITIES } from './taskFilters';
 import { useTaskWindow } from './TaskWindowControls';
 
 export function TaskFilterControls() {
   const [params, setParams] = useSearchParams();
   const filters = readTaskFilters(params);
-  const data = useNexusData();
+  const data = useAxisData();
   const { range } = useTaskWindow();
   const priorityPreset = filters.focus === 'all' && range.scope === 'all' && filters.status === 'unfinished' && !filters.tagId;
   const selected =
@@ -83,7 +83,7 @@ export function TaskFilterControls() {
 
 export function MoreTaskFilters() {
   const [params, setParams] = useSearchParams();
-  const data = useNexusData();
+  const data = useAxisData();
   const filters = readTaskFilters(params);
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);

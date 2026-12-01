@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { DB } from '../src/db';
 
 it('waits for a concurrent process to finish its SQLite write before creating an account', async () => {
-  const directory = mkdtempSync(join(tmpdir(), 'nexus-db-lock-'));
+  const directory = mkdtempSync(join(tmpdir(), 'axis-db-lock-'));
   const db = new DB(directory);
   const writer = spawn(process.execPath, ['--input-type=module', '-e', `
     import { DatabaseSync } from 'node:sqlite';

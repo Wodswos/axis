@@ -1,4 +1,4 @@
-/** Runs inside the selected Workspace. Never imports the SDK in the Nexus process. */
+/** Runs inside the selected Workspace. Never imports the SDK in the Axis process. */
 export const CLAUDE_BRIDGE = String.raw`
 const {createInterface}=require('node:readline');
 const {randomUUID}=require('node:crypto');

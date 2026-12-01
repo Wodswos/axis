@@ -12,7 +12,7 @@ import { EMPTY_WORKSPACE, type WorkspaceEnvironment } from '../../../packages/co
 const cleanups: (() => void)[] = [];
 afterEach(() => { while (cleanups.length) cleanups.pop()!(); });
 function fixture(agentProxy?: { url: string; noProxy: string }) {
-  const dir = mkdtempSync(join(tmpdir(), 'nexus-agent-ssh-'));
+  const dir = mkdtempSync(join(tmpdir(), 'axis-agent-ssh-'));
   const originalPath = process.env.PATH;
   const argsPath = join(dir, 'ssh-argv');
   // Only the transport boundary is mocked. The remote POSIX bootstrap and Agent command run as real child processes.

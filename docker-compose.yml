@@ -1,7 +1,10 @@
+name: axis
+
 services:
-  cortex:
+  axis:
+    image: axis:latest
     build: .
-    container_name: cortex
+    container_name: axis
     ports:
       - "30090:30090"
     volumes:

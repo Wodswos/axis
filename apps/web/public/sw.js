@@ -1,7 +1,7 @@
 /* Versioned shell with eager asset caching: the first offline reload must work. */
-const VERSION = 'cortex-v3-dev';
+const VERSION = 'axis-v4-dev';
 const PRECACHE_ASSETS = [];
-const SHELL = ['/', '/manifest.webmanifest', '/favicon.svg'];
+const SHELL = ['/', '/manifest.webmanifest', '/favicon.svg', '/favicon.ico'];
 async function shell(cache) {
   const response = await fetch('/', { cache: 'reload' });
   if (!response.ok) throw new Error('Failed to cache application shell');
@@ -14,7 +14,7 @@ self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(VERSION).then(shell).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', (event) => {
-  event.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((key) => key.startsWith('cortex-') && key !== VERSION).map((key) => caches.delete(key)))).then(() => self.clients.claim()));
+  event.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((key) => ['axis-', 'cortex-', 'nexus-'].some((prefix) => key.startsWith(prefix)) && key !== VERSION).map((key) => caches.delete(key)))).then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);

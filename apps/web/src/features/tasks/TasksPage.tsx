@@ -1,6 +1,6 @@
 import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router';
-import { Dropdown, DropdownContent, DropdownItem, DropdownLabel, DropdownSeparator, DropdownTrigger, Segmented, SegmentedList, SegmentedTrigger } from '@nexus/ui';
+import { Dropdown, DropdownContent, DropdownItem, DropdownLabel, DropdownSeparator, DropdownTrigger, Segmented, SegmentedList, SegmentedTrigger } from '@axis/ui';
 import {
   BookmarkPlus,
   Check,
@@ -9,8 +9,8 @@ import {
   MoreHorizontal,
   SlidersHorizontal,
 } from 'lucide-react';
-import { useNexus, useNexusData } from '@nexus/crdt';
-import { activeTasks, isProject, normalizeTaskView, workProgress } from '@nexus/core';
+import { useAxis, useAxisData } from '@axis/crdt';
+import { activeTasks, isProject, normalizeTaskView, workProgress } from '@axis/core';
 import { useUI } from '@/state/ui';
 import { isTaskView, projectView, rememberProjectView, useProjectViewMemory } from './projectViews';
 import { TaskWindowControls } from './TaskWindowControls';
@@ -38,8 +38,8 @@ export default function TasksPage() {
   const revealed = useRef('');
   const requested = params.get('view');
   const scope = params.get('scope');
-  const data = useNexusData();
-  const store = useNexus();
+  const data = useAxisData();
+  const store = useAxis();
   const memory = useProjectViewMemory();
   const projectId = params.get('project');
   const saved = data.settings.savedViews.find((item) => item.id === params.get('saved'));

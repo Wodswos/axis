@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
-import { NexusData, EMPTY_DATA } from '@nexus/core';
-import { NexusStore, DOC_IDS } from './store';
+import { AxisData, EMPTY_DATA } from '@axis/core';
+import { AxisStore, DOC_IDS } from './store';
 
 /**
  * 全局单例 store(按 userId 切换重建)。
@@ -8,19 +8,19 @@ import { NexusStore, DOC_IDS } from './store';
  * - 登录后:userId = 账号 id,本地数据由 absorbLocal 迁入
  */
 
-let current: NexusStore | null = null;
+let current: AxisStore | null = null;
 const storeListeners = new Set<() => void>();
 
-export function currentStore(): NexusStore | null {
+export function currentStore(): AxisStore | null {
   return current;
 }
 
-export function setNexusUser(userId: string): NexusStore {
+export function setAxisUser(userId: string): AxisStore {
   if (current?.userId === userId) return current;
-  return setNexusStore(new NexusStore(userId));
+  return setAxisStore(new AxisStore(userId));
 }
 
-export function setNexusStore(store: NexusStore): NexusStore {
+export function setAxisStore(store: AxisStore): AxisStore {
   if (current === store) return store;
   current?.destroy();
   current = store;
@@ -33,20 +33,20 @@ function subscribeStore(fn: () => void): () => void {
   return () => storeListeners.delete(fn);
 }
 
-export function useNexus(): NexusStore {
+export function useAxis(): AxisStore {
   const store = useSyncExternalStore(subscribeStore, () => current);
-  if (!store) throw new Error('NexusStore not initialized — call setNexusUser first');
+  if (!store) throw new Error('AxisStore not initialized — call setAxisUser first');
   return store;
 }
 
-export function useNexusData(): NexusData {
-  const store = useNexus();
+export function useAxisData(): AxisData {
+  const store = useAxis();
   return useSyncExternalStore(store.subscribe, store.getData);
 }
 
 /** 浏览器端:每个 doc 挂 y-indexeddb 持久化;返回清理函数 */
 export interface PersistenceHandle { destroy(): Promise<void>; flush(): Promise<void> }
-export async function attachPersistence(store: NexusStore): Promise<PersistenceHandle> {
+export async function attachPersistence(store: AxisStore): Promise<PersistenceHandle> {
   if (!(globalThis as { indexedDB?: unknown }).indexedDB) return { async destroy() {}, async flush() {} };
   const { IndexeddbPersistence } = await import('y-indexeddb');
   const providers = DOC_IDS.map(

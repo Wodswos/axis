@@ -11,7 +11,7 @@ const sshScript = fileURLToPath(new URL('./deploy-ssh.sh', import.meta.url));
 const revision = 'a'.repeat(40);
 
 function deployment(t, failure = '', main = revision) {
-  const root = mkdtempSync(join(tmpdir(), 'nexus-cd-test-'));
+  const root = mkdtempSync(join(tmpdir(), 'axis-cd-test-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const bin = join(root, 'bin');
   const target = join(root, 'deployment');
@@ -34,7 +34,7 @@ if (args[0] === 'build' && fail === 'build') process.exit(1);
 if (args[0] === 'compose' && has('ps')) console.log('live-container');
 if (args[0] === 'inspect') {
   if (has('{{.Image}}')) console.log('sha256:original');
-  else if (has('{{.Config.Image}}')) console.log('cortex-cortex');
+  else if (has('{{.Config.Image}}')) console.log('axis:latest');
   else console.log('healthy');
 }
 if (args[0] === 'exec' && has('node')) {
@@ -47,7 +47,7 @@ if (args[0] === 'compose' && has('up') && fail === 'replace') process.exit(1);
 `, { mode: 0o700 });
   const result = spawnSync('bash', [deployScript, target, revision], {
     env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, TEST_LOG: log, TEST_FAILURE: failure,
-      TEST_MAIN: main, NEXUS_MAIN_REPOSITORY: 'https://example.invalid/repo.git' },
+      TEST_MAIN: main, AXIS_MAIN_REPOSITORY: 'https://example.invalid/repo.git' },
     encoding: 'utf8', timeout: 10_000,
   });
   assert.ifError(result.error);
@@ -86,7 +86,7 @@ for (const failure of ['stop', 'backup']) {
     assert.notEqual(result.status, 0);
     assert(composeCommand(calls, 'start') > composeCommand(calls, 'stop'));
     assert.equal(composeCommand(calls, 'up'), -1);
-    assert(!calls.some(args => args[0] === 'tag' && args[1] === `cortex-release:${revision}`));
+    assert(!calls.some(args => args[0] === 'tag' && args[1] === `axis-release:${revision}`));
   });
 }
 for (const failure of ['replace', 'postflight']) {

@@ -20,7 +20,7 @@ afterEach(() => {
   if (root) rmSync(root, { recursive: true, force: true });
 });
 it("checks a real worktree, refuses dirty and unpushed content, retains the base and branch after cleanup", () => {
-  root = mkdtempSync(join(tmpdir(), "nexus-area-"));
+  root = mkdtempSync(join(tmpdir(), "axis-area-"));
   const base = join(root, "repo"),
     work = join(root, "nexus-agent", "test");
   mkdirSync(base);
@@ -76,7 +76,7 @@ it("checks a real worktree, refuses dirty and unpushed content, retains the base
   expect(git("rev-parse", "nexus-agent/test").trim()).toHaveLength(40);
 });
 it("rejects symlink replacement, unmanaged paths and nonempty ordinary directories", () => {
-  root = mkdtempSync(join(tmpdir(), "nexus-area-"));
+  root = mkdtempSync(join(tmpdir(), "axis-area-"));
   mkdirSync(join(root, "nexus-agent"));
   const work = join(root, "nexus-agent", "test"),
     external = join(root, "external");

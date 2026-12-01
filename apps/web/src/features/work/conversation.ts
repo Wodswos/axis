@@ -1,4 +1,4 @@
-import type { AgentEvent, ConversationItem } from "@nexus/core";
+import type { AgentEvent, ConversationItem } from "@axis/core";
 export function applyConversationEvent(
   items: ConversationItem[],
   event: AgentEvent,

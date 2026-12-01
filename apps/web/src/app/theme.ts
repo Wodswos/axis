@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { Accent } from '@nexus/core';
+import { Accent } from '@axis/core';
 
 type ThemeMode = 'dark' | 'light' | 'system';
 

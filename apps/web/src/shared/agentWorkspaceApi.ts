@@ -1,5 +1,5 @@
-import { apiRequest } from '@nexus/crdt';
-import type { WorkspaceConfig, WorkspaceEnvironment, WorkspaceAgent, AgentEvent, CreateWorkspaceAgent, AgentRound, AgentRoundInput, AgentProductPreset } from '@nexus/core';
+import { apiRequest } from '@axis/crdt';
+import type { WorkspaceConfig, WorkspaceEnvironment, WorkspaceAgent, AgentEvent, CreateWorkspaceAgent, AgentRound, AgentRoundInput, AgentProductPreset } from '@axis/core';
 
 export interface HostRepository { valid: boolean; branch: string | null; refs: string[] }
 
@@ -62,21 +62,21 @@ export const agentWorkspaceApi = {
   cleanWorkArea: (id:string,confirmDirectory:string) => write<WorkspaceAgentView>(`/api/agents/${key(id)}/workarea`,'DELETE',{confirmDirectory}),
   cleanupPlan: (id:string) => get<{terminals?:{id:string;session:string}[];taskIds:string[];agents:{id:string;name:string;state:string;directory:string}[];git?:{dirty:boolean;unpushed:boolean};inspectionError?:string}>(`/api/workspace-environments/${key(id)}/cleanup-plan`),
   all: () => get<WorkspaceAgentView[]>('/api/agents'),
-  snapshot: (id:string,before?:number) => get<import('@nexus/core').ConversationSnapshot>(`/api/agents/${key(id)}/conversation${before?`?before=${before}`:''}`),
+  snapshot: (id:string,before?:number) => get<import('@axis/core').ConversationSnapshot>(`/api/agents/${key(id)}/conversation${before?`?before=${before}`:''}`),
   reconcile: (id:string,runId:string,resolution:'completed'|'cancelled') => write<unknown>(`/api/agents/${key(id)}/runs/${key(runId)}/reconcile`,'POST',{resolution}),
   queue: (id:string,messageId:string,input:{text?:string;cancel?:boolean}) => write<unknown>(`/api/agents/${key(id)}/messages/${key(messageId)}`,'PATCH',input),
   answer: (id:string,permissionId:string,answers:Record<string,string|string[]>) => write<unknown>(`/api/agents/${key(id)}/answers`,'POST',{permissionId,answers}),
-  terminal: (id:string,requestId?:string) => write<import('@nexus/core').WorkspacePane>(`/api/agents/${key(id)}/terminal`,'POST',{requestId}),
+  terminal: (id:string,requestId?:string) => write<import('@axis/core').WorkspacePane>(`/api/agents/${key(id)}/terminal`,'POST',{requestId}),
   endTerminal:(id:string,paneId:string)=>write<unknown>(`/api/agents/${key(id)}/terminals/${key(paneId)}`,'DELETE'),
   changes: (id:string) => get<{directory:string;branch?:string;text:string;truncated:boolean;updatedAt:number}>(`/api/agents/${key(id)}/changes`),
-  providers: () => get<import('@nexus/core').ProviderInstance[]>('/api/agent-providers'),
-  saveProvider: (value:Partial<import('@nexus/core').ProviderInstance>) => write<import('@nexus/core').ProviderInstance>(`/api/agent-providers${value.id?`/${key(value.id)}`:''}`,value.id?'PUT':'POST',value),
+  providers: () => get<import('@axis/core').ProviderInstance[]>('/api/agent-providers'),
+  saveProvider: (value:Partial<import('@axis/core').ProviderInstance>) => write<import('@axis/core').ProviderInstance>(`/api/agent-providers${value.id?`/${key(value.id)}`:''}`,value.id?'PUT':'POST',value),
   deleteProvider: (id:string) => write<unknown>(`/api/agent-providers/${key(id)}`,'DELETE'),
-  bindings: (taskId:string) => get<(import('@nexus/core').NodeWorkspaceBinding & {inherited:boolean;environment:WorkspaceEnvironment})[]>(`/api/tasks/${key(taskId)}/workspace-bindings`),
+  bindings: (taskId:string) => get<(import('@axis/core').NodeWorkspaceBinding & {inherited:boolean;environment:WorkspaceEnvironment})[]>(`/api/tasks/${key(taskId)}/workspace-bindings`),
   bind: (taskId:string,value:{environmentId:string;inherit?:boolean;remove?:boolean}) => write<unknown>(`/api/tasks/${key(taskId)}/workspace-bindings`,'POST',value),
   workbench: () => get<AgentWorkbench>('/api/agent-workbench'),
   products: () => get<AgentProductPreset[]>('/api/agent-products'),
-  check: (value: { taskId: string; environmentId: string; mode: WorkspaceAgent['mode']; command: string; productId?: string; pane?: import('@nexus/core').WorkspacePane }) => write<Record<string, unknown>>('/api/agents/check', 'POST', value),
+  check: (value: { taskId: string; environmentId: string; mode: WorkspaceAgent['mode']; command: string; productId?: string; pane?: import('@axis/core').WorkspacePane }) => write<Record<string, unknown>>('/api/agents/check', 'POST', value),
   cancelRound: (id: string, roundId: string, value: { requestId: string; text?: string }) => write<{agent: WorkspaceAgentView; round: AgentRound}>(`/api/agents/${key(id)}/rounds/${key(roundId)}/cancel`, 'POST', value),
   rounds: (id: string) => get<AgentRound[]>(`/api/agents/${key(id)}/rounds`),
   newRound: (id: string, value: AgentRoundInput & { requestId: string; text?: string }) => write<AgentRound>(`/api/agents/${key(id)}/rounds`, 'POST', value),

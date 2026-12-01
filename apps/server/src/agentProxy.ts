@@ -48,7 +48,7 @@ export function parseAgentProxy(value: unknown): ServerConfig["agentProxy"] {
   };
 }
 
-/** These variables run on the execution host, never on Nexus's SSH client. */
+/** These variables run on the execution host, never on Axis's SSH client. */
 export function agentProxyEnvironment(
   proxy: ServerConfig["agentProxy"],
   callbackOrigin?: string,

@@ -4,7 +4,7 @@ import type {
   WorkspaceEnvironment,
 } from "../../../../packages/core/src/index";
 
-/** Only Nexus-owned children of nexus-agent can be removed, never the base repo. */
+/** Only Axis-owned children of nexus-agent can be removed, never the base repo. */
 export function workAreaScript(
   area: AgentWorkArea,
   environment: WorkspaceEnvironment,
@@ -17,7 +17,7 @@ export function workAreaScript(
     !area.directory.startsWith(root.replace(/\/$/, "") + "/nexus-agent/") ||
     area.directory === environment.directory
   )
-    throw new Error("此目录不是可清理的 Nexus 独立工作目录");
+    throw new Error("此目录不是可清理的 Axis 独立工作目录");
   return [
     "set -eu",
     `root=${q(root)}`,

@@ -89,7 +89,7 @@ app.post('/api/auth/login', async (c) => {
   const password = typeof body?.password === 'string' ? body.password : '';
   if (username.length > 32 || password.length > 1024) return c.json({ error: '无效的登录信息' }, 400);
   const user = db.getUserByUsername(username);
-  const valid = await verifyPassword(password, user?.salt ?? 'cortex-dummy-salt', user?.password_hash ?? '00'.repeat(64));
+  const valid = await verifyPassword(password, user?.salt ?? 'axis-dummy-salt', user?.password_hash ?? '00'.repeat(64));
   if (!user || !valid) return c.json({ error: '用户名或密码错误' }, 401);
   if (activeAtStart && !db.getSession(original!)) return c.json({ error: '账号已切换，请重试' }, 409);
   try { activateAccount(c, user.id, true); }
@@ -269,7 +269,7 @@ if (existsSync(PUBLIC_DIR)) {
     if (c.req.path.startsWith('/api/')) return c.json({ error: 'not found' }, 404);
     if (c.req.path !== '/' && /\.[a-z0-9]+$/i.test(c.req.path)) return c.text('not found', 404);
     const index = join(PUBLIC_DIR, 'index.html');
-    return existsSync(index) ? c.html(readFileSync(index, 'utf8')) : c.text('Nexus server', 200);
+    return existsSync(index) ? c.html(readFileSync(index, 'utf8')) : c.text('Axis server', 200);
   });
 }
 const server = createAdaptorServer(app);
@@ -287,5 +287,5 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => {
 });
 server.listen(PORT, () => {
   const address = server.address();
-  console.log(`Nexus server on :${typeof address === 'object' && address ? address.port : PORT}`);
+  console.log(`Axis server on :${typeof address === 'object' && address ? address.port : PORT}`);
 });

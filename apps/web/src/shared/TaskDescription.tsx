@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { diffLines } from 'diff';
 import { BookOpen, Code, History, Maximize2, RotateCcw, Search } from 'lucide-react';
-import { Button, Dialog, DialogContent, SelectField } from '@nexus/ui';
-import { apiRequest, currentStore, useNexus } from '@nexus/crdt';
-import type { Task } from '@nexus/core';
+import { Button, Dialog, DialogContent, SelectField } from '@axis/ui';
+import { apiRequest, currentStore, useAxis } from '@axis/crdt';
+import type { Task } from '@axis/core';
 import type { useTaskTextDraft } from './useTaskTextDraft';
 import { MarkdownDocument } from './MarkdownDocument';
 export { MarkdownDocument } from './MarkdownDocument';
@@ -15,7 +15,7 @@ const get = async <T,>(path: string, method = 'GET', data?: unknown): Promise<T>
 
 /** Freeform text stays editable; reading and immutable history are separate views. */
 export function TaskDescription({ task, draft, textNode }: { task: Task; draft: ReturnType<typeof useTaskTextDraft>; textNode: boolean }) {
-  const store = useNexus(), active = useRef(true);
+  const store = useAxis(), active = useRef(true);
   const [reading, setReading] = useState(() => (task.notes?.length ?? 0) > 1000);
   const [open, setOpen] = useState(false), [tab, setTab] = useState<'read' | 'edit' | 'history'>('read');
   const [error, setError] = useState(''), [busy, setBusy] = useState(false), [search, setSearch] = useState('');

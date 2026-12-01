@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router';
 import { ArrowUpRight, Bot, ClipboardCheck, MessageCircle, TriangleAlert } from 'lucide-react';
-import { cn, Dropdown, DropdownContent, DropdownItem, DropdownLabel, DropdownTrigger } from '@nexus/ui';
+import { cn, Dropdown, DropdownContent, DropdownItem, DropdownLabel, DropdownTrigger } from '@axis/ui';
 import { useTaskAgentActivities } from './TaskAgentActivityProvider';
 import { agentActivityLabels } from './taskAgentActivity';
 

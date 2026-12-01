@@ -5,9 +5,9 @@ import { pasteTaskTitle } from '@/shared/taskTitlePaste';
 import React, { useEffect, useLayoutEffect, useRef, useState, memo } from 'react';
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
 import { ChevronDown, ChevronRight, Info } from 'lucide-react';
-import { isStructural, type MindFont, type Task } from '@nexus/core';
-import { useNexus } from '@nexus/crdt';
-import { cn } from '@nexus/ui';
+import { isStructural, type MindFont, type Task } from '@axis/core';
+import { useAxis } from '@axis/crdt';
+import { cn } from '@axis/ui';
 import { useUI } from '@/state/ui';
 import { PriorityDot, TaskCheckbox } from '@/shared/components';
 import { mindColor, titleAppearance } from './appearance';
@@ -28,7 +28,7 @@ const handleStyle: React.CSSProperties = { opacity: 0, width: 0, height: 0, minW
 
 export const TaskNode = memo(function TaskNode({ data, selected }: NodeProps<Node<MindNodeData>>) {
   const { task, depth, branch, side, metrics, progress, hasChildren, editing, seedChar, dropHint, onCommit, onRefocus } = data;
-  const store = useNexus();
+  const store = useAxis();
   const collapsed = useUI((state) => !!state.collapsed[task.id]);
   const toggleCollapsed = useUI((state) => state.toggleCollapsed);
   const virtual = task.id === VIRTUAL_ROOT_ID;

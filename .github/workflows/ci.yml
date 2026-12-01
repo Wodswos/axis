@@ -37,7 +37,7 @@ jobs:
       - name: Install real-terminal test dependency
         run: sudo apt-get update && sudo apt-get install -y tmux
       - run: pnpm test
-      - run: pnpm --filter @nexus/e2e exec playwright install --with-deps ${{ matrix.browser }}
+      - run: pnpm --filter @axis/e2e exec playwright install --with-deps ${{ matrix.browser }}
       - run: pnpm e2e --project=${{ matrix.browser }}
       - name: Upload browser failure diagnostics
         if: failure()

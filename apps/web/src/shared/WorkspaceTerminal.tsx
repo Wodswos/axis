@@ -3,14 +3,14 @@ import { Terminal as XTerm } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import { CanvasAddon } from '@xterm/addon-canvas';
 import '@xterm/xterm/css/xterm.css';
-import { Button, Dialog, DialogContent, Textarea } from '@nexus/ui';
-import { apiRequest, currentStore, socketUrl, useNexus } from '@nexus/crdt';
-import type { WorkspacePane } from '@nexus/core';
+import { Button, Dialog, DialogContent, Textarea } from '@axis/ui';
+import { apiRequest, currentStore, socketUrl, useAxis } from '@axis/crdt';
+import type { WorkspacePane } from '@axis/core';
 import { TerminalAppearanceControl, useTerminalAppearance } from './terminalAppearance';
 
 /** Closing the viewer only detaches the PTY; it never ends its remote tmux session. */
 export default function WorkspaceTerminal({ environmentId, pane, onClose, embedded = false }: { environmentId: string; pane: WorkspacePane; onClose?: () => void; embedded?: boolean }) {
-  const store = useNexus();
+  const store = useAxis();
   const appearance = useTerminalAppearance();
   const [box, setBox] = useState<HTMLDivElement | null>(null);
   const terminal = useRef<XTerm | null>(null), socket = useRef<WebSocket | null>(null), ready = useRef(false);

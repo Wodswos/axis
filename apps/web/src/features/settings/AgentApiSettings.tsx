@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ExternalLink, KeyRound, Trash2, Copy } from 'lucide-react';
-import { api, apiUrl, type AgentToken } from '@nexus/crdt';
-import { Button, Input, Card, CardHeader, CardTitle, CardContent } from '@nexus/ui';
+import { api, apiUrl, type AgentToken } from '@axis/crdt';
+import { Button, Input, Card, CardHeader, CardTitle, CardContent } from '@axis/ui';
 
 export function AgentApiSettings() {
   const [tokens, setTokens] = useState<AgentToken[]>([]);

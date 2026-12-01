@@ -5,10 +5,10 @@ import {
   workspaceLinkHref,
   workspaceLinkKey,
   workspaceLinkTarget,
-} from '@nexus/core';
-import { NexusStore } from '../src/store';
+} from '@axis/core';
+import { AxisStore } from '../src/store';
 
-function exchange(a: NexusStore, b: NexusStore) {
+function exchange(a: AxisStore, b: AxisStore) {
   const first = Y.encodeStateAsUpdate(a.docs.links),
     second = Y.encodeStateAsUpdate(b.docs.links);
   Y.applyUpdate(a.docs.links, second, 'remote');
@@ -17,9 +17,9 @@ function exchange(a: NexusStore, b: NexusStore) {
 
 describe('task workspace persistence', () => {
   it('preserves legacy links, merges independent edits from two devices, and restores snapshots', () => {
-    const a = new NexusStore('u'),
-      b = new NexusStore('u'),
-      restored = new NexusStore('u');
+    const a = new AxisStore('u'),
+      b = new AxisStore('u'),
+      restored = new AxisStore('u');
     try {
       a.importJSON({
         links: [
@@ -75,7 +75,7 @@ describe('task workspace persistence', () => {
   });
 
   it('reorders old equal-ranked links, keeps pinned groups separate, and supports undo', () => {
-    const store = new NexusStore('u');
+    const store = new AxisStore('u');
     try {
       store.importJSON({
         links: ['a', 'b', 'c'].map((id) => ({
@@ -113,7 +113,7 @@ describe('task workspace persistence', () => {
   });
 
   it('deduplicates resources within a task while retaining independent references and task history', () => {
-    const store = new NexusStore('u');
+    const store = new AxisStore('u');
     try {
       const task = store.createTask({ title: 'work' }),
         other = store.createTask({ title: 'other' });
@@ -138,8 +138,8 @@ describe('task workspace persistence', () => {
   });
 
   it('validates new metadata before importing any task and preserves new link types in plain JSON', () => {
-    const store = new NexusStore('u'),
-      restored = new NexusStore('u');
+    const store = new AxisStore('u'),
+      restored = new AxisStore('u');
     try {
       for (const metadata of [{ pinned: 'yes' }, { order: 'first' }, { order: Infinity }]) {
         expect(() =>

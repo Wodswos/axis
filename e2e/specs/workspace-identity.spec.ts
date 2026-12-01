@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 test.use({ serviceWorkers: 'block' });
 const task = (id: string, patch = {}) => ({ id, title: id, parentId: null, status: 'todo', ownerId: 'fixture', order: 0, tags: [], important: false, urgent: false, createdAt: 1, updatedAt: 1, ...patch });
 const shortcuts = (page: Page) => page.getByRole('navigation', { name: '快捷视图', exact: true });
-const globalRoot = (page: Page) => page.locator('.react-flow__node[data-id="__cortex_all__"]');
+const globalRoot = (page: Page) => page.locator('.react-flow__node[data-id="__axis_all__"]');
 async function seed(page: Page) {
   await page.goto('/settings');
   await page.locator('input[type=file]').setInputFiles({ name: 'workspace.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ tasks: [task('project', { title: '真实项目', kind: 'node', project: true }), task('child', { parentId: 'project', dueAt: Date.now() })] })) });
@@ -83,6 +83,6 @@ test('global mind-map root uses the current username, and account changes preser
   await page.getByRole('button', { name: '导出 JSON', exact: true }).click();
   const data = JSON.parse(await readFile((await (await downloading).path())!, 'utf8')).data;
   expect(data.tasks).toHaveLength(2);
-  expect(data.tasks.some((task: any) => task.id === '__cortex_all__')).toBe(false);
+  expect(data.tasks.some((task: any) => task.id === '__axis_all__')).toBe(false);
   expect(data.tasks.find((task: any) => task.id === 'project').title).toBe('真实项目');
 });

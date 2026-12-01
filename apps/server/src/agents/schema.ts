@@ -53,7 +53,7 @@ export const agentSecuritySchemes = {
     scheme: "bearer",
     bearerFormat: "nxa_...",
     description:
-      "仅当前 Agent 与任务可用的短期执行凭据。由 Nexus 注入执行环境，不能访问业务 REST API 或启动远端命令。",
+      "仅当前 Agent 与任务可用的短期执行凭据。由 Axis 注入执行环境，不能访问业务 REST API 或启动远端命令。",
   },
 };
 const hierarchyNode = object({ id: text, title: text, parentId: { type: "string", nullable: true }, status: text, url: text });

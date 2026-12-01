@@ -1,10 +1,10 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { api, ApiError, setApiUserId, type AuthUser, attachPersistence, type PersistenceHandle, NexusStore, currentStore, setNexusStore, SyncClient, type SyncStatus, DOC_IDS } from '@nexus/crdt';
+import { api, ApiError, setApiUserId, type AuthUser, attachPersistence, type PersistenceHandle, AxisStore, currentStore, setAxisStore, SyncClient, type SyncStatus, DOC_IDS } from '@axis/crdt';
 import { bindTimer, unbindTimer } from '@/focus/timer';
 import { useUI } from '@/state/ui';
 
 const PROFILE_KEY = 'cortex-active-user';
-const ACCOUNTS_EVENT = 'nexus-accounts-changed';
+const ACCOUNTS_EVENT = 'axis-accounts-changed';
 function remembered(): AuthUser | null {
   try {
     const value = JSON.parse(localStorage.getItem(PROFILE_KEY) ?? 'null');
@@ -56,7 +56,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       if (absorb && previous?.userId === 'local' && !persistence.current) persistence.current = await attachPersistence(previous);
       const id = nextUser?.id ?? 'local';
-      const store = previous?.userId === id ? previous : new NexusStore(id);
+      const store = previous?.userId === id ? previous : new AxisStore(id);
       const handle = store === previous && persistence.current ? persistence.current : await attachPersistence(store);
       if (!mounted.current || epoch !== authEpoch.current) { if (handle !== persistence.current) await handle.destroy(); return; }
       if (absorb && previous?.userId === 'local' && nextUser) {
@@ -69,7 +69,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (handle !== persistence.current) { await persistence.current?.flush(); await persistence.current?.destroy(); }
       if (!mounted.current || epoch !== authEpoch.current) { if (handle !== persistence.current) await handle.destroy(); persistence.current = null; return; }
       persistence.current = handle;
-      setNexusStore(store);
+      setAxisStore(store);
       bindTimer(store);
       setUser(nextUser);
       setPhase(nextUser ? 'authed' : 'local');
@@ -186,4 +186,4 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const logout = async (all = false) => { await changeAccount(async () => { await api.logout(all); return null; }); await refreshStatus(); };
   return <Ctx.Provider value={{ phase, user, serverReachable, syncStatus, initialized, error, accounts, refreshAccounts, selectAccount, forgetAccount, login, register, logout, refreshStatus }}>{children}</Ctx.Provider>;
 }
-export function useStore(): NexusStore { const store = currentStore(); if (!store) throw new Error('NexusStore not initialized'); return store; }
+export function useStore(): AxisStore { const store = currentStore(); if (!store) throw new Error('AxisStore not initialized'); return store; }

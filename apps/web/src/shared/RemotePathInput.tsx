@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { currentStore, useNexus } from '@nexus/crdt';
+import { currentStore, useAxis } from '@axis/crdt';
 import { agentWorkspaceApi, type HostRepository } from './agentWorkspaceApi';
 
 export function RemotePathInput({ serverId, value, onChange, label, className, placeholder, repository = false, onRepository, autoFocus }: {
@@ -7,7 +7,7 @@ export function RemotePathInput({ serverId, value, onChange, label, className, p
   className?: string; placeholder?: string; repository?: boolean; autoFocus?: boolean;
   onRepository?: (value?: HostRepository) => void;
 }) {
-  const store = useNexus(), id = useId(), root = useRef<HTMLDivElement>(null);
+  const store = useAxis(), id = useId(), root = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false), [composing, setComposing] = useState(false);
   const [result, setResult] = useState<Awaited<ReturnType<typeof agentWorkspaceApi.hostPaths>>>();
   const [error, setError] = useState(''), [busy, setBusy] = useState(false), [index, setIndex] = useState(-1);

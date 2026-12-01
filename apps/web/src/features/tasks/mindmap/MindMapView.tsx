@@ -34,7 +34,7 @@ import {
 import { SortableContext, useSortable, horizontalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import '@xyflow/react/dist/style.css';
-import { cn, UI_GEOMETRY } from '@nexus/ui';
+import { cn, UI_GEOMETRY } from '@axis/ui';
 import {
   Task,
   activeTasks,
@@ -52,8 +52,8 @@ import {
   taskContextIds,
   type WorkFocus,
   type MindFont,
-} from '@nexus/core';
-import { useNexus, useNexusData } from '@nexus/crdt';
+} from '@axis/core';
+import { useAxis, useAxisData } from '@axis/crdt';
 import { useUI } from '@/state/ui';
 import { TaskInspector } from '@/shared/TaskInspector';
 import { TaskBatchActions } from '@/shared/TaskBatchEditor';
@@ -137,7 +137,7 @@ function MindMapInner({
   const [filterParams] = useSearchParams();
   const location = useLocation();
   const { range } = useTaskWindow();
-  const store = useNexus();
+  const store = useAxis();
   const { user } = useAuth();
   const virtualRootTask = useMemo(() => ({ ...VIRTUAL_ROOT_TASK, title: user?.username ?? '我的工作空间' }), [user?.username]);
   const collapsed = useUI((s) => s.collapsed);
@@ -930,8 +930,8 @@ function SortableRootChip({ task, active, onSelect }: { task: Task; active: bool
 }
 
 export function MindMapView({ focusToolbar }: { focusToolbar?: HTMLElement | null }) {
-  const data = useNexusData();
-  const store = useNexus();
+  const data = useAxisData();
+  const store = useAxis();
   const [params, setParams] = useSearchParams();
   const { range, now } = useTaskWindow();
   const projectId = params.get('project');

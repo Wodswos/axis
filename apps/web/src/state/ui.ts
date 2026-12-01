@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { TaskFilter } from '@nexus/core';
+import { TaskFilter } from '@axis/core';
 
 interface UIState {
   quickCaptureOpen: boolean;

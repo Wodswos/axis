@@ -1,6 +1,6 @@
 import React, { useState } from "react";
-import { Button, Dialog, DialogContent } from "@nexus/ui";
-import { apiUrl, useNexusData } from "@nexus/crdt";
+import { Button, Dialog, DialogContent } from "@axis/ui";
+import { apiUrl, useAxisData } from "@axis/crdt";
 import { Plus } from "lucide-react";
 
 export function AgentReferences({
@@ -8,7 +8,7 @@ export function AgentReferences({
 }: {
   onInsert: (text: string) => void;
 }) {
-  const data = useNexusData(),
+  const data = useAxisData(),
     [open, setOpen] = useState(false),
     [query, setQuery] = useState(""),
     [path, setPath] = useState("");

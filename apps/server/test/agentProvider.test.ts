@@ -31,7 +31,7 @@ describe('Native provider and durable execution host',()=>{
 describe('Remote Claude SDK bridge',()=>{
  it('uses the selected workdir and propagates SDK streaming, tools, and actual approval choices',async()=>{
   const {CLAUDE_BRIDGE}=await import('../src/agents/claudeBridge');
-  const {mkdirSync}=await import('node:fs');const root=mkdtempSync(join(tmpdir(),'nexus-sdk-'));clean.push(()=>rmSync(root,{recursive:true,force:true}));
+  const {mkdirSync}=await import('node:fs');const root=mkdtempSync(join(tmpdir(),'axis-sdk-'));clean.push(()=>rmSync(root,{recursive:true,force:true}));
   const moduleDir=join(root,'node_modules/@anthropic-ai/claude-agent-sdk');mkdirSync(moduleDir,{recursive:true});writeFileSync(join(moduleDir,'package.json'),JSON.stringify({name:'@anthropic-ai/claude-agent-sdk',version:'test',type:'module',main:'index.js'}));
   writeFileSync(join(moduleDir,'index.js'),`export function query({prompt,options}){if(options.cwd!==process.cwd())throw new Error('Wrong execution directory');return(async function*(){yield{type:'stream_event',event:{type:'content_block_delta',delta:{type:'text_delta',text:'中文回复'}}};yield{type:'assistant',message:{content:[{type:'tool_use',id:'tool-1',name:'Bash',input:{command:'pwd'}}]}};const result=await options.canUseTool('Bash',{command:'pwd'});if(result.behavior!=='deny')throw new Error('Approval not respected');yield{type:'user',message:{content:[{type:'tool_result',tool_use_id:'tool-1',content:'rejected',is_error:true}]}};yield{type:'result',is_error:false};})();}`);
   const child=spawn(process.execPath,['-e',CLAUDE_BRIDGE],{cwd:root,stdio:['pipe','pipe','pipe']});clean.push(()=>child.kill('SIGKILL'));

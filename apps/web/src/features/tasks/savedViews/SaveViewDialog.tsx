@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { useNexus, useNexusData } from '@nexus/crdt';
+import { useAxis, useAxisData } from '@axis/crdt';
 import {
   activeTasks,
   dayKeyOf,
@@ -12,8 +12,8 @@ import {
   TASK_FILTER_PRIORITIES,
   TASK_FILTER_STATUSES,
   type SavedTaskView,
-} from '@nexus/core';
-import { Button, Dialog, DialogContent, Input, SelectField } from '@nexus/ui';
+} from '@axis/core';
+import { Button, Dialog, DialogContent, Input, SelectField } from '@axis/ui';
 import { TASK_VIEWS } from '../viewOptions';
 import { isComposing } from '@/shared/ime';
 import { CalendarDateField } from '@/shared/CalendarPicker';
@@ -29,8 +29,8 @@ export function SaveViewDialog({
   onClose: () => void;
   restoreFocus?: () => void;
 }) {
-  const store = useNexus();
-  const data = useNexusData();
+  const store = useAxis();
+  const data = useAxisData();
   const navigate = useNavigate();
   const [value, setValue] = useState<SavedTaskView>(() => ({
     ...initial,

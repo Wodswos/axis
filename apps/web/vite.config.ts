@@ -11,7 +11,7 @@ const pkgs = (name: string) => path.resolve(root, '../../packages', name);
 
 export default defineConfig({
   plugins: [react(), tailwindcss(), {
-    name: 'nexus-offline-shell',
+    name: 'axis-offline-shell',
     apply: 'build',
     // CSS-only lazy chunks are removed by Vite. Cache the final emitted assets.
     generateBundle: { order: 'post', handler(_options, bundle) {
@@ -22,18 +22,18 @@ export default defineConfig({
         .map((name) => `/${name}`).sort();
       const version = createHash('sha256').update(JSON.stringify(assets)).digest('hex').slice(0, 12);
       const source = readFileSync(path.join(root, 'public/sw.js'), 'utf8')
-        .replace("'cortex-v3-dev'", `'cortex-v3-${version}'`)
+        .replace(/'axis-v\d+-dev'/, `'axis-v4-${version}'`)
         .replace('const PRECACHE_ASSETS = [];', `const PRECACHE_ASSETS = ${JSON.stringify(assets)};`);
       this.emitFile({ type: 'asset', fileName: 'sw.js', source });
     } },
   }],
   resolve: {
     alias: {
-      '@nexus/core': pkgs('core/src/index.ts'),
-      '@nexus/crdt': pkgs('crdt/src/index.ts'),
-      '@nexus/ui/theme.css': pkgs('ui/src/theme.css'),
-      '@nexus/ui': pkgs('ui/src/index.ts'),
-      '@nexus/platform': pkgs('platform/src/index.ts'),
+      '@axis/core': pkgs('core/src/index.ts'),
+      '@axis/crdt': pkgs('crdt/src/index.ts'),
+      '@axis/ui/theme.css': pkgs('ui/src/theme.css'),
+      '@axis/ui': pkgs('ui/src/index.ts'),
+      '@axis/platform': pkgs('platform/src/index.ts'),
       '@': path.resolve(root, 'src'),
     },
   },

@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import { ArrowUpRight, Bot, RefreshCw, Settings2 } from "lucide-react";
-import { savedViewHref, WEEK_WORK_VIEW } from "@nexus/core";
-import { currentStore, useNexus, useNexusData } from "@nexus/crdt";
+import { savedViewHref, WEEK_WORK_VIEW } from "@axis/core";
+import { currentStore, useAxis, useAxisData } from "@axis/crdt";
 import {
   agentWorkspaceApi,
   type AgentWorkbench,
@@ -21,7 +21,7 @@ const groups = [
 ] as const;
 export default function AgentWorkbenchPage() {
   const { id } = useParams(),
-    store = useNexus();
+    store = useAxis();
   return id ? (
     <AgentThread key={`${store.userId}:${id}`} id={id} />
   ) : (
@@ -29,8 +29,8 @@ export default function AgentWorkbenchPage() {
   );
 }
 function Overview() {
-  const store = useNexus(),
-    data = useNexusData(),
+  const store = useAxis(),
+    data = useAxisData(),
     { user } = useAuth();
   const [work, setWork] = useState<AgentWorkbench | null>(null),
     [error, setError] = useState("");

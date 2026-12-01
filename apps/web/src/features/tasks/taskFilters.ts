@@ -1,4 +1,4 @@
-import { activeTasks, isStructural, isTextNode, needsPriorityReview, priorityOf, startOfDay, taskContextIds, taskRange, tasksInProject, workSignals, WORK_FOCUS, TASK_FILTER_STATUSES, TASK_FILTER_PRIORITIES, type NexusData, type WorkFocus, type Task } from '@nexus/core';
+import { activeTasks, isStructural, isTextNode, needsPriorityReview, priorityOf, startOfDay, taskContextIds, taskRange, tasksInProject, workSignals, WORK_FOCUS, TASK_FILTER_STATUSES, TASK_FILTER_PRIORITIES, type AxisData, type WorkFocus, type Task } from '@axis/core';
 import { isScheduledOnlyWorkspace, readTaskWindow, taskMatchesWindow, windowEnd, type TaskWindow } from './taskWindow';
 
 export const TASK_STATUSES = TASK_FILTER_STATUSES;
@@ -30,7 +30,7 @@ export function workspaceTaskDefaults(params: URLSearchParams, now = Date.now(),
 
 /** One predicate for all task views. A tree may retain ancestors as context;
  * context-only parents must never become matching bars or calendar entries. */
-export function selectWorkspaceTasks(data: NexusData, params: URLSearchParams, now: Date) {
+export function selectWorkspaceTasks(data: AxisData, params: URLSearchParams, now: Date) {
   const projectId = params.get('project') ?? params.get('root');
   const available = activeTasks(data.tasks).filter(task => task.status !== 'inbox');
   const tasks = projectId ? tasksInProject(available, projectId) : available;
@@ -83,7 +83,7 @@ export function selectWorkspaceTasks(data: NexusData, params: URLSearchParams, n
 
 /** All-time task selection still needs a finite canvas in Gantt/calendar. Open
  * around matching dates instead of leaving overdue work outside today's canvas. */
-export function workspaceCanvasWindow(data: NexusData, params: URLSearchParams, now: Date, fallback: TaskWindow): TaskWindow {
+export function workspaceCanvasWindow(data: AxisData, params: URLSearchParams, now: Date, fallback: TaskWindow): TaskWindow {
   if (!['all', 'undated'].includes(params.get('scope') ?? '')) return fallback;
   const selected = selectWorkspaceTasks(data, params, now);
   const dates: number[] = [];

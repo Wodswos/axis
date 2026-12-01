@@ -2,9 +2,9 @@ import { TaskTitle, TaskTitleButton } from '@/shared/TaskTitle';
 import { TaskAgentBadge } from '@/shared/TaskAgentBadge';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
-import { cn, Dropdown, DropdownContent, DropdownItem, DropdownTrigger } from '@nexus/ui';
-import { activeTasks, addDays, startOfWeek, dayKeyOf, WEEKDAY_ZH, isStructural, calendarDaysBetween, priorityOf, PRIORITY_ORDER } from '@nexus/core';
-import { useNexus } from '@nexus/crdt';
+import { cn, Dropdown, DropdownContent, DropdownItem, DropdownTrigger } from '@axis/ui';
+import { activeTasks, addDays, startOfWeek, dayKeyOf, WEEKDAY_ZH, isStructural, calendarDaysBetween, priorityOf, PRIORITY_ORDER } from '@axis/core';
+import { useAxis } from '@axis/crdt';
 import { useTaskViewData } from '../useTaskViewData';
 import { useUI } from '@/state/ui';
 import { EVENT_KIND_STYLE, PRIORITY_VAR } from '@/shared/components';
@@ -20,7 +20,7 @@ export function MonthView({
   onCreateTask?: (dueAt: number, event: React.MouseEvent) => void;
 }) {
   const data = useTaskViewData({ ancestors: false });
-  const store = useNexus();
+  const store = useAxis();
   const selectTask = useUI((s) => s.selectTask);
   const openTaskMenu = useUI(state => state.openTaskMenu);
   const [dropDay, setDropDay] = useState<string | null>(null);
@@ -106,7 +106,7 @@ export function MonthView({
     event.preventDefault();
     setDropDay(null);
     try {
-      const payload = JSON.parse(event.dataTransfer.getData('application/x-cortex-calendar')) as {
+      const payload = JSON.parse(event.dataTransfer.getData('application/x-axis-calendar')) as {
         id?: string;
         type?: string;
         day?: string;
@@ -159,7 +159,7 @@ export function MonthView({
                 onCreateTask?.(due.getTime(), event);
               }}
               onDragOver={(event) => {
-                if (event.dataTransfer.types.includes('application/x-cortex-calendar')) {
+                if (event.dataTransfer.types.includes('application/x-axis-calendar')) {
                   event.preventDefault();
                   setDropDay(key);
                 }
@@ -196,7 +196,7 @@ export function MonthView({
                   draggable
                   onDragStart={(event) => {
                     event.dataTransfer.setData(
-                      'application/x-cortex-calendar',
+                      'application/x-axis-calendar',
                       JSON.stringify({ id: item.id, type: item.type, day: key }),
                     );
                     event.dataTransfer.effectAllowed = 'move';

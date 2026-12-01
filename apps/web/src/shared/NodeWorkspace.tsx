@@ -9,7 +9,7 @@ import {
   Send,
   Terminal,
 } from 'lucide-react';
-import { Button, Dialog, DialogContent, SelectField } from '@nexus/ui';
+import { Button, Dialog, DialogContent, SelectField } from '@axis/ui';
 import {
   resolveWorkspace,
   workspaceChoices,
@@ -18,8 +18,8 @@ import {
   type WorkspaceEnvironment,
   type WorkspaceInstruction,
   type WorkspacePane,
-} from '@nexus/core';
-import { api, currentStore, useNexus, useNexusData } from '@nexus/crdt';
+} from '@axis/core';
+import { api, currentStore, useAxis, useAxisData } from '@axis/crdt';
 import { useAuth } from '@/app/auth';
 import { AgentConversation } from './AgentConversation';
 import {WorkspaceBindings} from './WorkspaceBindings';
@@ -59,8 +59,8 @@ export function NodeWorkspace({
   taskId: string;
   beforeAction: () => Promise<void>;
 }) {
-  const store = useNexus(),
-    data = useNexusData(),
+  const store = useAxis(),
+    data = useAxisData(),
     { user } = useAuth();
   const resolved = resolveWorkspace(data, taskId);
   const task = data.tasks.find((value) => value.id === taskId);

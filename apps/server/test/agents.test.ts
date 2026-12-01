@@ -28,7 +28,7 @@ const wait = async (condition: () => boolean, timeout = 6000) => {
   const start = Date.now(); while (!condition()) { if (Date.now() - start > timeout) throw new Error('Timed out'); await new Promise(resolve => setTimeout(resolve, 20)); }
 };
 function setup(mode = 'normal', route = false) {
-  const path = mkdtempSync(join(tmpdir(), 'nexus-agents-')), db = new DB(path), server = createServer(), sync = setupSync(server, db, ticket => ticket==='fixture-ticket'?{userId:db.getUserByUsername('alice')!.id,sessionToken:'fixture-session'}:null);
+  const path = mkdtempSync(join(tmpdir(), 'axis-agents-')), db = new DB(path), server = createServer(), sync = setupSync(server, db, ticket => ticket==='fixture-ticket'?{userId:db.getUserByUsername('alice')!.id,sessionToken:'fixture-session'}:null);
   const user = db.createUser('alice', 'hash', 'salt', true).id, other = db.createUser('bob', 'hash', 'salt', false).id;
   let task = '', childTask = '', otherTask = '';
   sync.withStore(user, true, store => { task = store.createTask({ title: '父任务', notes: '  人工说明\n\n' }).id; childTask = store.createTask({ title: '子任务', parentId: task }).id; });
@@ -51,7 +51,7 @@ function setup(mode = 'normal', route = false) {
     capture: vi.fn(async () => 'terminal output'),
   } as unknown as WorkspaceService;
   let app = new Hono();
-  const descriptions=taskDescriptionService(db,()=>sync),options={publicOrigin:'http://nexus.test',readTaskRevision:descriptions.read,updateTaskDescription:descriptions.update};
+  const descriptions=taskDescriptionService(db,()=>sync),options={publicOrigin:'http://axis.test',readTaskRevision:descriptions.read,updateTaskDescription:descriptions.update};
   let service = route ? setupAgents(app, db, remote, () => sync, c => c.req.header('X-Test-User') || null, options) : new AgentService(db, remote, () => sync, options);
   cleanups.push(() => { service.close(); for (const child of children) child.kill('SIGKILL'); sync.close(); server.close(); db.close(); rmSync(path, { recursive: true, force: true }); });
   const input = (patch: Partial<CreateWorkspaceAgent> = {}): CreateWorkspaceAgent => ({ requestId: crypto.randomUUID(), environmentId: 'environment', name: '研究员', persistentSession:false, mode: 'acp', command: 'fixture --acp', prompt: '处理当前任务 {{task_title}} {{task_context_url}}', ...patch });
@@ -165,8 +165,8 @@ describe('Agent lifecycle and task integration', () => {
   it('blocks work area cleanup for other accounts, active references, terminals and dirty code',async()=>{
     const h=setup(), agent=h.service.create(h.user,h.task,h.input());
     await wait(()=>h.service.get(h.user,agent.id).stage==='ready');
-    h.setEnvironment({workRoot:'/tmp/nexus-test',directory:'/tmp/nexus-test/repo'});
-    const record=h.db.agentRecord<any>(h.user,agent.id);record.directory='/tmp/nexus-test/nexus-agent/a';record.workArea={id:agent.id,agentId:agent.id,environmentId:'environment',directory:record.directory,kind:'directory',owned:true,createdAt:1};h.db.saveAgentRecord(h.user,record);
+    h.setEnvironment({workRoot:'/tmp/axis-test',directory:'/tmp/axis-test/repo'});
+    const record=h.db.agentRecord<any>(h.user,agent.id);record.directory='/tmp/axis-test/nexus-agent/a';record.workArea={id:agent.id,agentId:agent.id,environmentId:'environment',directory:record.directory,kind:'directory',owned:true,createdAt:1};h.db.saveAgentRecord(h.user,record);
     vi.mocked(h.remote.executeInEnvironment).mockResolvedValue(JSON.stringify({exists:true,dirty:false,unpushed:false}));
     await expect(h.service.workAreaPlan(h.other,agent.id)).rejects.toThrow();
     expect((await h.service.workAreaPlan(h.user,agent.id)).blockers.length).toBeGreaterThan(0);
@@ -181,7 +181,7 @@ describe('Agent lifecycle and task integration', () => {
     expect(h.service.snapshot(h.user,agent.id).items.length).toBeGreaterThan(0);
   });
 
-  it('keeps a native Codex process, execution receipt and scoped credential through Nexus restart',async()=>{
+  it('keeps a native Codex process, execution receipt and scoped credential through Axis restart',async()=>{
     const h=setup();h.setEnvironment({directory:h.path,workRoot:h.path,layoutVersion:2});
     const nativeFixture=fileURLToPath(new URL('./fixtures/codex-app-server.mjs',import.meta.url));
     const receipt=join(h.path,'native-receipts');
@@ -269,8 +269,8 @@ describe('Agent lifecycle and task integration', () => {
       store.saveWorkspaceProfile({ id: 'legacy-template', name: '旧模板', config: { ...EMPTY_WORKSPACE, serverId: 'host' }, promptTemplate: '旧环境 Prompt 不应覆盖 Agent 指令', createdAt: 1, updatedAt: 1 });
       store.setWorkspace(h.task, { mode: 'inherit', workspaceId: 'legacy-template' });
     });
-    expect(h.service.prompt(h.user, h.task, 'http://nexus.test').prompt).toContain('通过 REST API');
-    expect(h.service.prompt(h.user, h.task, 'http://nexus.test').prompt).not.toContain('旧环境 Prompt');
+    expect(h.service.prompt(h.user, h.task, 'http://axis.test').prompt).toContain('通过 REST API');
+    expect(h.service.prompt(h.user, h.task, 'http://axis.test').prompt).not.toContain('旧环境 Prompt');
     const body = h.input(); delete body.prompt;
     const agent=h.service.create(h.user,h.task,body);
     expect(agent.prompt).toContain('通过 REST API');
@@ -391,7 +391,7 @@ describe('Agent lifecycle and task integration', () => {
     cleanups.push(() => rmSync(`/tmp/nexus-agent-${a.id}`, { recursive: true, force: true }));
     await wait(() => h.service.get(h.user, a.id).stage === 'ready');
     const token = readFileSync(tokenFile, 'utf8'), pane = h.service.get(h.user, a.id).pane!;
-    const request = (suffix: string, method = 'GET', body?: unknown, credential = token) => h.app.request(`http://nexus.test/api/agent-context/${a.id}${suffix}`, {
+    const request = (suffix: string, method = 'GET', body?: unknown, credential = token) => h.app.request(`http://axis.test/api/agent-context/${a.id}${suffix}`, {
       method, headers: { Authorization: `Bearer ${credential}` }, ...(body ? { body: JSON.stringify(body) } : {}),
     });
     expect((await request('')).status).toBe(200);
@@ -471,7 +471,7 @@ describe('Agent lifecycle and task integration', () => {
     expect(h.calls).toHaveLength(1);
   });
   it('exposes authenticated browser routes and task-scoped callbacks with credential revocation', async () => {
-    const h=setup('normal',true),request=(path:string,method='GET',body?:unknown,user=h.user,token?:string)=>h.app.request('http://nexus.test'+path,{method,headers:{...(user?{'X-Test-User':user}:{}),...(token?{Authorization:`Bearer ${token}`}:{})},...(body?{body:JSON.stringify(body)}:{})});
+    const h=setup('normal',true),request=(path:string,method='GET',body?:unknown,user=h.user,token?:string)=>h.app.request('http://axis.test'+path,{method,headers:{...(user?{'X-Test-User':user}:{}),...(token?{Authorization:`Bearer ${token}`}:{})},...(body?{body:JSON.stringify(body)}:{})});
     expect((await request(`/api/tasks/${h.task}/agents`,'GET',undefined,'')).status).toBe(401);
     const response=await request(`/api/tasks/${h.task}/agents`,'POST',h.input());
     const agent=(await response.json() as {data: {id:string}}).data;

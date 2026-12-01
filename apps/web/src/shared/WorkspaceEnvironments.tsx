@@ -1,13 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Button } from '@nexus/ui';
-import type { WorkspaceEnvironment } from '@nexus/core';
-import { currentStore, useNexus } from '@nexus/crdt';
+import { Button } from '@axis/ui';
+import type { WorkspaceEnvironment } from '@axis/core';
+import { currentStore, useAxis } from '@axis/crdt';
 import { WorkspaceDestroyDialog } from './WorkspaceDestroyDialog';
 import { agentWorkspaceApi } from './agentWorkspaceApi';
 
 const labels: Record<WorkspaceEnvironment['state'], string> = { queued:'排队中',preparing:'准备中',ready:'运行中',paused:'已停止 · 数据保留',failed:'失败',unknown:'待核对',stopped:'已销毁 / 已解除关联' };
 export function WorkspaceEnvironments() {
-  const store = useNexus(), live = useRef(true);
+  const store = useAxis(), live = useRef(true);
   const [values, setValues] = useState<WorkspaceEnvironment[]>([]), [error, setError] = useState('');
   const [archived, setArchived] = useState(false), [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState<{ environment: WorkspaceEnvironment; action: 'destroy' | 'data' } | null>(null);

@@ -7,11 +7,11 @@ import {
   DndContext, DragEndEvent, PointerSensor, useSensor, useSensors, useDraggable, useDroppable,
 } from '@dnd-kit/core';
 import { Crosshair, Zap } from 'lucide-react';
-import { cn, Badge } from '@nexus/ui';
+import { cn, Badge } from '@axis/ui';
 import {
   QuadrantKey, QUADRANTS, Task, matrixTasks, quadrantOf, subtreeProgress, buildChildrenMap, quadrantToPriority,
-} from '@nexus/core';
-import { useNexus } from '@nexus/crdt';
+} from '@axis/core';
+import { useAxis } from '@axis/crdt';
 import { useTaskViewData } from '../useTaskViewData';
 import { useTaskDomFocus } from '../useTaskDomFocus';
 import { useTaskWindow } from '../TaskWindowControls';
@@ -32,7 +32,7 @@ export function MatrixView() {
   const { range } = useTaskWindow();
   const [params] = useSearchParams();
   const projectId = params.get('project');
-  const store = useNexus();
+  const store = useAxis();
   const ui = useUI();
   const [now] = useState(() => new Date());
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
@@ -143,7 +143,7 @@ function QuadrantCell({
 function MatrixChip({ task, progress, focused }: { task: Task; progress: { done: number; total: number }; focused: boolean }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: task.id });
   const ui = useUI();
-  const store = useNexus();
+  const store = useAxis();
   return (
     <div
       ref={setNodeRef}

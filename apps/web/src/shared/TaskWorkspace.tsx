@@ -27,8 +27,8 @@ import {
   DropdownTrigger,
   Input,
   cn,
-} from '@nexus/ui';
-import { api, useNexus, useNexusData } from '@nexus/crdt';
+} from '@axis/ui';
+import { api, useAxis, useAxisData } from '@axis/crdt';
 import {
   sortedWorkspaceLinks,
   workspaceLinkHref,
@@ -36,7 +36,7 @@ import {
   workspaceLinkTarget,
   type TaskLink,
   type WorkspaceLinkKind,
-} from '@nexus/core';
+} from '@axis/core';
 import { useUI } from '@/state/ui';
 import { isComposing } from './ime';
 
@@ -80,7 +80,7 @@ const kindOf = (link: TaskLink): ResourceKind =>
     : Object.hasOwn(kinds, link.type)
       ? (link.type as ResourceKind)
       : 'url';
-const isolated = (store: ReturnType<typeof useNexus>, change: () => void) => {
+const isolated = (store: ReturnType<typeof useAxis>, change: () => void) => {
   store.stopUndoCapture();
   try {
     change();
@@ -91,7 +91,7 @@ const isolated = (store: ReturnType<typeof useNexus>, change: () => void) => {
 
 /** Persistent resource references live in the existing links document; connection state stays local. */
 export function TaskWorkspace({ taskId }: { taskId: string }) {
-  const data = useNexusData();
+  const data = useAxisData();
   const links = sortedWorkspaceLinks(data.links, taskId);
   const [adding, setAdding] = useState<ResourceKind | null>(null);
   return (
@@ -193,7 +193,7 @@ export function TaskWorkspace({ taskId }: { taskId: string }) {
 
 /** Pinned resources remain immediately reachable above the task's editable details. */
 export function TaskWorkspaceShortcuts({ taskId }: { taskId: string }) {
-  const data = useNexusData();
+  const data = useAxisData();
   const links = sortedWorkspaceLinks(data.links, taskId),
     pinned = links.filter((link) => link.pinned);
   if (!pinned.length) return null;
@@ -224,7 +224,7 @@ export function TaskWorkspaceShortcuts({ taskId }: { taskId: string }) {
 }
 
 function WorkspaceOpener({ link, compact = false }: { link: TaskLink; compact?: boolean }) {
-  const data = useNexusData();
+  const data = useAxisData();
   const openTerminal = useUI((state) => state.openTmuxView);
   const kind = kinds[kindOf(link)],
     Icon = kind.icon,
@@ -283,7 +283,7 @@ function WorkspaceOpener({ link, compact = false }: { link: TaskLink; compact?: 
 }
 
 function WorkspaceRow({ link, first, last }: { link: TaskLink; first: boolean; last: boolean }) {
-  const store = useNexus();
+  const store = useAxis();
   const label = workspaceLinkLabel(link);
   const [editing, setEditing] = useState(false),
     [title, setTitle] = useState('');
@@ -469,7 +469,7 @@ function LinkResourceForm({
   kind: WorkspaceLinkKind;
   onDone: () => void;
 }) {
-  const store = useNexus();
+  const store = useAxis();
   const [value, setValue] = useState(''),
     [title, setTitle] = useState(''),
     [error, setError] = useState('');
@@ -534,8 +534,8 @@ function LinkResourceForm({
 }
 
 function TmuxResourceForm({ taskId, onDone }: { taskId: string; onDone: () => void }) {
-  const data = useNexusData(),
-    store = useNexus();
+  const data = useAxisData(),
+    store = useAxis();
   const selectTask = useUI((state) => state.selectTask);
   const [serverId, setServerId] = useState(''),
     [session, setSession] = useState(''),

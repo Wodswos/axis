@@ -2,10 +2,10 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "paths": {
-      "@nexus/core": ["../../packages/core/src/index.ts"],
-      "@nexus/crdt": ["../../packages/crdt/src/index.ts"],
-      "@nexus/ui": ["../../packages/ui/src/index.ts"],
-      "@nexus/platform": ["../../packages/platform/src/index.ts"],
+      "@axis/core": ["../../packages/core/src/index.ts"],
+      "@axis/crdt": ["../../packages/crdt/src/index.ts"],
+      "@axis/ui": ["../../packages/ui/src/index.ts"],
+      "@axis/platform": ["../../packages/platform/src/index.ts"],
       "@/*": ["./src/*"]
     },
     "types": ["vite/client"]

@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
-import { NexusStore, DOC_IDS } from '../src/store';
-import { reviewPeriod } from '@nexus/core';
+import { AxisStore, DOC_IDS } from '../src/store';
+import { reviewPeriod } from '@axis/core';
 
 const period = reviewPeriod('daily', new Date(2026, 9, 25));
-const sync = (a: NexusStore, b: NexusStore) => {
+const sync = (a: AxisStore, b: AxisStore) => {
   for (const id of DOC_IDS) {
     const first = Y.encodeStateAsUpdate(a.docs[id]), second = Y.encodeStateAsUpdate(b.docs[id]);
     Y.applyUpdate(a.docs[id], second, 'remote'); Y.applyUpdate(b.docs[id], first, 'remote');
@@ -13,7 +13,7 @@ const sync = (a: NexusStore, b: NexusStore) => {
 
 describe('account review records', () => {
   it('merges different fields when devices independently start the same review offline', () => {
-    const a = new NexusStore('u'), b = new NexusStore('u');
+    const a = new AxisStore('u'), b = new AxisStore('u');
     a.updateReview(period, { highlights: 'Finished the prototype' });
     b.updateReview(period, { plan: 'Gather early feedback', friction: 'Waiting for feedback', resolution: 'Prealign with the reviewer', nextSteps: 'Ask for a decision' });
     sync(a, b);
@@ -22,7 +22,7 @@ describe('account review records', () => {
     expect(b.getData().reviews).toEqual(a.getData().reviews);
   });
   it('keeps finalized facts unchanged when tasks change, supports reopen and undo', () => {
-    const store = new NexusStore('u');
+    const store = new AxisStore('u');
     const task = store.createTask({ title: 'Original title', status: 'done', completedAt: new Date(2026, 9, 25, 10).getTime() });
     store.updateReview(period, { highlights: 'Shipped' }); store.stopUndoCapture();
     const completed = store.completeReview(period); store.stopUndoCapture();
@@ -34,25 +34,25 @@ describe('account review records', () => {
     store.undo(); expect(store.getData().reviews[0]!.completedAt).not.toBeNull();
   });
   it('restores reports from both backup formats and migrates anonymous reports once', () => {
-    const local = new NexusStore('local');
+    const local = new AxisStore('local');
     local.updateReview(period, { highlights: 'Local reflection', plan: 'Try a smaller scope', resolution: 'Talk earlier' }); local.completeReview(period);
-    const restored = new NexusStore('restored'); restored.importJSON(local.exportSnapshot());
+    const restored = new AxisStore('restored'); restored.importJSON(local.exportSnapshot());
     expect(restored.getData().reviews).toEqual(local.getData().reviews);
-    const legacy = new NexusStore('legacy'); legacy.importJSON({ reviews: local.exportJSON().reviews });
+    const legacy = new AxisStore('legacy'); legacy.importJSON({ reviews: local.exportJSON().reviews });
     expect(legacy.getData().reviews[0]!.ownerId).toBe('legacy');
     expect(legacy.getData().reviews[0]!.resolution).toBe('Talk earlier');
     expect(legacy.getData().reviews[0]!.plan).toBe('Try a smaller scope');
-    const account = new NexusStore('u'); account.absorbLocal(local); local.consumeLocal('u');
+    const account = new AxisStore('u'); account.absorbLocal(local); local.consumeLocal('u');
     expect(account.getData().reviews[0]!.highlights).toBe('Local reflection');
     expect(account.getData().reviews[0]!.resolution).toBe('Talk earlier');
     expect(account.getData().reviews[0]!.plan).toBe('Try a smaller scope');
     expect(local.getData().reviews).toEqual([]);
-    const other = new NexusStore('other'); other.absorbLocal(local);
+    const other = new AxisStore('other'); other.absorbLocal(local);
     expect(other.getData().reviews).toEqual([]);
     expect(other.getData().settings.reviewDailyTime).toBe('21:30');
   });
   it('rejects invalid input without partial writes and refuses an empty completion', () => {
-    const store = new NexusStore('u');
+    const store = new AxisStore('u');
     expect(() => store.updateReview(period, { highlights: 'Valid', friction: 'x'.repeat(100001) })).toThrow();
     expect(store.getData().reviews).toEqual([]);
     expect(() => store.updateReview(period, { highlights: 'Valid', plan: 'x'.repeat(100001) })).toThrow();
@@ -67,18 +67,18 @@ describe('account review records', () => {
     expect(store.exportSnapshot().docs.root).toBe(before);
   });
   it('reads and imports older reviews without losing their completion or facts', () => {
-    const source = new NexusStore('u');
+    const source = new AxisStore('u');
     source.updateReview(period, { friction: 'An earlier blocker' });
     const completed = source.completeReview(period);
     const { resolution: _resolution, plan: _plan, ...oldReview } = completed;
-    const legacy = new NexusStore('u'); legacy.importJSON({ reviews: [oldReview] });
+    const legacy = new AxisStore('u'); legacy.importJSON({ reviews: [oldReview] });
     expect(legacy.getData().reviews[0]).toEqual({ ...completed, plan: '', resolution: '' });
     const snapshot = source.exportSnapshot();
-    const restored = new NexusStore('u'); restored.importJSON(snapshot);
+    const restored = new AxisStore('u'); restored.importJSON(snapshot);
     expect(restored.getData().reviews[0]!.resolution).toBe('');
   });
   it('can complete a solution-only review and reopens it when the solution changes', () => {
-    const store = new NexusStore('u');
+    const store = new AxisStore('u');
     store.updateReview(period, { resolution: 'Ask for help earlier' });
     store.stopUndoCapture();
     const completed = store.completeReview(period); store.stopUndoCapture();
@@ -89,7 +89,7 @@ describe('account review records', () => {
     expect(store.getData().reviews[0]).toMatchObject({ resolution: 'Ask for help earlier', completedAt: completed.completedAt });
   });
   it('can complete a plan-only review and reopens it when the plan changes', () => {
-    const store = new NexusStore('u');
+    const store = new AxisStore('u');
     store.updateReview(period, { plan: 'Validate the milestone' });
     store.stopUndoCapture();
     const completed = store.completeReview(period); store.stopUndoCapture();
@@ -102,7 +102,7 @@ describe('account review records', () => {
   it('finalizes automatic task lists with no manual text and freezes them through later task changes', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 9, 25, 10));
-    const store = new NexusStore('u');
+    const store = new AxisStore('u');
     try {
       const overdue = store.createTask({ title: 'Carried work', status: 'todo', dueAt: new Date(2026, 9, 24, 20).getTime() });
       const planned = store.createTask({ title: 'Planned work', status: 'todo', dueAt: new Date(2026, 9, 25, 20).getTime() });

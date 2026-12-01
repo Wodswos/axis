@@ -12,13 +12,12 @@ import {
   Undo2,
   Redo2,
   Menu,
-  Check,
   BookOpen,
   Trash2,
 } from 'lucide-react';
-import { cn } from '@nexus/ui';
-import { activeTasks, inboxTasks, isProject, savedViewHref, sortSiblings } from '@nexus/core';
-import { useNexus, useNexusData } from '@nexus/crdt';
+import { BrandLogo, cn } from '@axis/ui';
+import { activeTasks, inboxTasks, isProject, savedViewHref, sortSiblings } from '@axis/core';
+import { useAxis, useAxisData } from '@axis/crdt';
 import { useAuth } from './auth';
 import { useUI } from '../state/ui';
 import { useTimer } from '../focus/timer';
@@ -95,8 +94,8 @@ const tools = [
 
 export function Layout() {
   const { phase, user, error } = useAuth();
-  const data = useNexusData();
-  const store = useNexus();
+  const data = useAxisData();
+  const store = useAxis();
   const location = useLocation();
   const agentView = /^\/work\/agents\/[^/]+\/?$/.test(location.pathname);
   const [sidebarTab,setSidebarTab]=useState<'project'|'agent'>(agentView?'agent':'project');
@@ -161,10 +160,10 @@ export function Layout() {
     };
     const capture = () => setCapture(true);
     window.addEventListener('keydown', onKey);
-    window.addEventListener('cortex:quick-capture', capture);
+    window.addEventListener('axis:quick-capture', capture);
     return () => {
       window.removeEventListener('keydown', onKey);
-      window.removeEventListener('cortex:quick-capture', capture);
+      window.removeEventListener('axis:quick-capture', capture);
     };
   }, [setCommand, setCapture, store, immersive, navigationOpen]);
   if (phase === 'loading')
@@ -211,11 +210,9 @@ export function Layout() {
           >
             <SidebarResize width={sidebar.width} onChange={sidebar.setWidth} />
             <Link to="/" className="mb-3 flex shrink-0 items-center gap-2 px-2">
-              <span className="grid h-7 w-7 place-items-center rounded-[var(--radius-md)] bg-[var(--accent-solid)] text-inverse">
-                <Check size={16} />
-              </span>
+              <BrandLogo className="h-7 w-7 rounded-[var(--radius-md)] ring-1 ring-[var(--brand-logo-outline)]" />
               <span className="min-w-0">
-                <span className="block text-base font-semibold tracking-tight">Nexus</span>
+                <span className="block text-base font-semibold tracking-tight">Axis</span>
                 <span className="block truncate text-xs text-muted">我的工作空间</span>
               </span>
             </Link>

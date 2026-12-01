@@ -1,10 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Button, SelectField } from '@nexus/ui';
-import { currentStore, useNexus } from '@nexus/crdt';
+import { Button, SelectField } from '@axis/ui';
+import { currentStore, useAxis } from '@axis/crdt';
 import { agentWorkspaceApi, type KubernetesConnectionView } from './agentWorkspaceApi';
 
 export function KubernetesConnections({ value = '', onChange, manage = false }: { value?: string; onChange?: (id: string, connection?: KubernetesConnectionView) => void; manage?: boolean }) {
-  const store = useNexus();
+  const store = useAxis();
   const [connections, setConnections] = useState<KubernetesConnectionView[]>([]);
   const [editing, setEditing] = useState<string | null>(null), [name, setName] = useState(''), [server, setServer] = useState('');
   const [namespace, setNamespace] = useState('default'), [ca, setCa] = useState(''), [token, setToken] = useState('');

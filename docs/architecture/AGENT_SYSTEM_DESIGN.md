@@ -1,4 +1,4 @@
-# Nexus Agent 系统设计
+# Axis Agent 系统设计
 
 更新：2026-11-28。状态：**系统规范；当前实现及产品能力边界见 [实现记录](AGENT_IMPLEMENTATION.md)**。
 
@@ -26,7 +26,7 @@
 | 多 Harness | Codex 原生 App Server、Claude Agent SDK、通用 ACP 适配到统一模型 |
 | 工作完成 | 协议 turn 结束、业务 Round 待验收、Task 完成分别记录 |
 | 前端框架 | 参考 T3 Code 的交互与分层；CopilotKit／AG-UI 为可选界面适配层 |
-| 公网多用户 | Nexus 账号、执行身份、文件、Provider 凭据和事件均需明确隔离 |
+| 公网多用户 | Axis 账号、执行身份、文件、Provider 凭据和事件均需明确隔离 |
 
 首期不建设跨主机自动调度集群、自动 Agent 团队或通用工作流编排器；多 Agent 可以独立服务同一 Task，后续委托以相同会话与权限模型扩展。
 
@@ -72,7 +72,7 @@ erDiagram
     WORKSPACE ||--o{ TERMINAL_SESSION : hosts
 ```
 
-- 每个对象有稳定的 Nexus ID 和不可由客户端改写的 `ownerUserId`。原生 ID 只作为带 ProviderInstance、Workspace、会话代次作用域的引用。
+- 每个对象有稳定的 Axis ID 和不可由客户端改写的 `ownerUserId`。原生 ID 只作为带 ProviderInstance、Workspace、会话代次作用域的引用。
 - Agent 的主要 Task、Workspace、WorkArea 在创建后固定；跨环境继续通过显式交接创建关联的新 Agent，旧会话保留。切换模型是否可原位完成取决于适配器能力。
 - 一个 Agent 同时最多一个活动 Run；新消息排队或按原生能力追加，不能并行对同一会话调用两次执行。
 - WorkArea 可被多个 Agent 引用，但默认单写者；并行写代码使用不同 WorkArea。共享目录需要明确选择及控制权协调。
@@ -102,7 +102,7 @@ erDiagram
 
 默认 SSH 使用连接档案中的执行用户。独立用户由具备能力的管理连接创建，Agent 不获得 sudo 凭据；复用已有 Workspace 时不可临时改执行身份。容器／Pod 使用对应 UID/GID 配置，不以“新建主机用户”代替其身份机制。
 
-系统的账号隔离策略可以收紧默认值。同一 Nexus 账号内部允许共享执行用户；不同 Nexus 账号不能用共同可写 HOME、Provider 凭据目录、tmux socket 或 Git 元数据声称已经隔离。未经隔离验证的共享身份配置不允许成为跨账号执行目标。Linux 用户、容器、Pod 均需落实具体权限，名称或 namespace 本身不是隔离证明。
+系统的账号隔离策略可以收紧默认值。同一 Axis 账号内部允许共享执行用户；不同 Axis 账号不能用共同可写 HOME、Provider 凭据目录、tmux socket 或 Git 元数据声称已经隔离。未经隔离验证的共享身份配置不允许成为跨账号执行目标。Linux 用户、容器、Pod 均需落实具体权限，名称或 namespace 本身不是隔离证明。
 
 ### 3.2 模板字段分组
 
@@ -170,7 +170,7 @@ Workspace 计算状态使用 `preparing / ready / paused / failed / destroyed`�
 保留现有 [Prompt 实现](../../packages/core/src/agentWorkspace.ts) 的 REST 契约，并逐步映射新的 Run／会话标识。渲染时提供当前部署可访问的绝对 URL，不硬编码公网 IP，不在 URL 中携带凭据。
 
 ```text
-你正在推进 Nexus Task「{{task_title}}」。
+你正在推进 Axis Task「{{task_title}}」。
 任务页面：{{task_url}}
 任务上下文：{{task_context_url}}
 
@@ -199,7 +199,7 @@ Workspace 计算状态使用 `preparing / ready / paused / failed / destroyed`�
 
 ```mermaid
 flowchart TB
-    UI[Task / Agent 工作台] <--> API[Nexus 鉴权与会话 API]
+    UI[Task / Agent 工作台] <--> API[Axis 鉴权与会话 API]
     API <--> DB[持久状态 / 事件 / 操作回执 / Outbox]
     API --> SM[Agent Session Manager]
     DB --> W[执行 Worker]
@@ -234,11 +234,11 @@ ProviderInstance 区分产品种类与账号配置；清理未显式配置的环
 ### 5.2 Harness 策略
 
 - Codex 优先直接使用 App Server；`codex-acp` 可作为兼容适配，不把两种连接复用同一原生会话同时写入。
-- Claude 优先 Agent SDK；SDK 桥接在实际 Workspace 所在环境运行，不能让 Nexus 本机 SDK 意外操作本机目录。
+- Claude 优先 Agent SDK；SDK 桥接在实际 Workspace 所在环境运行，不能让 Axis 本机 SDK 意外操作本机目录。
 - ACP 为扩展入口；按协商版本实现，无法恢复或读取历史时诚实降级。DSH 官方入口与社区适配器分别实测流式、工具、审批、MCP 和恢复后再决定默认。
 - 旧 tmux Agent 保持兼容，标签为“终端接入”；新建产品列表不再把 tmux 当作与 ACP 并列的模式。自定义纯 TUI 仍可作为终端工具启动，但不宣称完整结构化 Agent 能力。
 
-浏览器只消费 Nexus 接口。CopilotKit／AG-UI 可以在其上投影消息、工具与状态；Task、Workspace、Run 和授权不另存第二套权威状态。应用前端工具适合导航与展示，修改 Task 必须经过有权限、版本和审计的后端接口。
+浏览器只消费 Axis 接口。CopilotKit／AG-UI 可以在其上投影消息、工具与状态；Task、Workspace、Run 和授权不另存第二套权威状态。应用前端工具适合导航与展示，修改 Task 必须经过有权限、版本和审计的后端接口。
 
 ## 6. 可靠执行、事件和恢复
 
@@ -260,7 +260,7 @@ flowchart LR
 
 `requestId` 在账号、目标和操作种类作用域去重，并保存请求指纹；相同 ID 不同参数拒绝。RunAttempt 有代次／fencing 标识，旧进程回调不得覆盖新状态。Outbox 不能保证远端“恰好执行一次”：使用远端操作 ID／资源标签查询；无法确认的非幂等操作进入待核对。
 
-消息状态区分本地草稿、已入队、已被 Provider 接收、执行中、已结束、失败和投递未知。首个 HTTP 成功只表示 Nexus 已记录请求；不能在整轮结束后才把此前已收到的用户输入显示为发送成功。
+消息状态区分本地草稿、已入队、已被 Provider 接收、执行中、已结束、失败和投递未知。首个 HTTP 成功只表示 Axis 已记录请求；不能在整轮结束后才把此前已收到的用户输入显示为发送成功。
 
 运行中发送默认入队；支持 steering 时提供明确的“追加到当前执行”，其确认仍以原生回执为准。取消执行不自动重发输入，也不把队列提升为新一轮；队列保留并可取消、编辑或明确继续。
 
@@ -280,7 +280,7 @@ flowchart LR
 
 | 维度 | 状态示例 | 含义 |
 | --- | --- | --- |
-| 连接 | connecting、connected、reconnecting、disconnected | Nexus 是否能联系会话 |
+| 连接 | connecting、connected、reconnecting、disconnected | Axis 是否能联系会话 |
 | RuntimeSession | starting、ready、exited、failed | 原生进程／会话状态 |
 | Run | queued、starting、running、waiting_input、completed、cancelled、failed、unknown | 单次输入执行 |
 | Round | running、waiting_user、awaiting_review、accepted、cancelled、failed | 业务推进与验收 |
@@ -290,12 +290,12 @@ flowchart LR
 
 ### 6.4 运行宿主与轻量 Bridge
 
-第一阶段允许直接 SSH／Kubernetes exec 启动结构化进程，但明确不能保证 Nexus 重启后原进程和协议现场无缝存续。长期可靠模式需要位于执行侧的轻量会话宿主：
+第一阶段允许直接 SSH／Kubernetes exec 启动结构化进程，但明确不能保证 Axis 重启后原进程和协议现场无缝存续。长期可靠模式需要位于执行侧的轻量会话宿主：
 
 - 管理受管进程组、真实进程身份、原生会话 ID 和代次。
 - 保存有界且可落盘的事件缓冲、远端操作 ID 和投递回执。
 - 支持重新连接、状态核对、取消及审批回答，协议版本握手。
-- 与浏览器及 Nexus HTTP 连接生命周期分离；按用户运行服务或使用容器内服务／sidecar。
+- 与浏览器及 Axis HTTP 连接生命周期分离；按用户运行服务或使用容器内服务／sidecar。
 - 不要求额外公网端口，可经 SSH 转发／现有受认证通道访问。
 
 它承担进程管理，不承担全局任务调度。CopilotKit 的 AgentRunner 是另一层调用接口，不等于此执行侧宿主。Pod 控制器可以恢复容器，但不能自动恢复应用级会话和审批。
@@ -320,13 +320,13 @@ flowchart TD
 | 动作 | 规则 |
 | --- | --- |
 | 打开／关闭终端面板 | attach／detach，不停止 Agent，不重发 Prompt |
-| 新建终端 | 同一 WorkArea 新 Shell；不默认复制 Nexus Agent 执行 Token |
+| 新建终端 | 同一 WorkArea 新 Shell；不默认复制 Axis Agent 执行 Token |
 | 查看日志／运行只读命令 | 无需切换 Agent 会话控制权 |
 | 人工修改代码 | 可申请接手，等待 Agent 真正停止写入后获得目录写入权；不靠界面按钮假装已停止 |
 | 在原生 CLI 中继续 | 仅能力支持时提供；完成原生会话控制权交接后启动／恢复 TUI |
 | 返回网页对话 | 停止旧写入者、核对原生会话并同步历史；不可导入时明确说明并选择新会话交接 |
 
-不默认允许网页和原生 TUI 同时驱动同一原生会话。普通终端与 Agent 共用身份／目录时无法靠前端锁阻止外部修改；检测到外部更改后提示并重新读取，不能宣称具有强制文件互斥。受管写入者的租约用于避免 Nexus 自身并发冲突。
+不默认允许网页和原生 TUI 同时驱动同一原生会话。普通终端与 Agent 共用身份／目录时无法靠前端锁阻止外部修改；检测到外部更改后提示并重新读取，不能宣称具有强制文件互斥。受管写入者的租约用于避免 Axis 自身并发冲突。
 
 ## 8. API、权限与数据所有权
 
@@ -350,7 +350,7 @@ flowchart TD
 
 浏览器 session、普通个人 API Token、Agent 执行 Token、Provider 登录凭据及 SSH／集群管理凭据分别管理。Agent 执行 Token 绑定账号、Agent、主要 Task 和允许的动作，不授予全账号管理权限；祖先背景只读，额外 Task 写入必须有显式授权。
 
-凭据由服务端签发和撤销，优先以执行侧受保护文件提供，续期原子替换。短暂断线、浏览器退出或 Nexus 更新不撤销仍有效的后台工作凭据；明确停止、撤权或确认进程退出按策略撤销。401 只重新读取并有限重试，不无限重放有副作用请求。凭据不进入正文、事件、URL、tmux 启动 argv 或 Git。
+凭据由服务端签发和撤销，优先以执行侧受保护文件提供，续期原子替换。短暂断线、浏览器退出或 Axis 更新不撤销仍有效的后台工作凭据；明确停止、撤权或确认进程退出按策略撤销。401 只重新读取并有限重试，不无限重放有副作用请求。凭据不进入正文、事件、URL、tmux 启动 argv 或 Git。
 
 ### 8.2 权威数据与并发
 
@@ -390,7 +390,7 @@ flowchart TD
 | 刷新、切换 Task、重连 SSE | 无重复消息、漏工具结束或串会话，保持阅读位置 |
 | 原生 load 回放旧历史 | 与已有投影协调，不显示第二份回复 |
 | Agent 执行中断开 SSH | 显示连接状态，核对远端执行，不凭一次探测撤销有效凭据 |
-| Nexus 重启 | 按宿主能力恢复或明确中断，不自动重放未知指令 |
+| Axis 重启 | 按宿主能力恢复或明确中断，不自动重放未知指令 |
 | 双端同时回应审批 | 只接受一次有效回答，旧会话回答不能作用于新执行 |
 | 运行中继续发消息／取消 | 明确排队、追加或取消状态，不把发送成功等同执行完成 |
 | 两个 Agent 改同一 Task | 正文版本冲突可恢复，保留双方有效结果 |
@@ -403,7 +403,7 @@ flowchart TD
 
 ## 10. 参考与借鉴边界
 
-源码参考版本：T3 Code `147028a265`（2026-11-26）、Codeg `d137140b7`（2026-11-25）、CopilotKit `374964edb6`（2026-11-26）。本次为本机 checkout 静态分析，不代表所有第三方版本通过 Nexus 集成验证。
+源码参考版本：T3 Code `147028a265`（2026-11-26）、Codeg `d137140b7`（2026-11-25）、CopilotKit `374964edb6`（2026-11-26）。本次为本机 checkout 静态分析，不代表所有第三方版本通过 Axis 集成验证。
 
 - T3：`docs/internals/01_architecture.md`、`03_providers.md`；`apps/server/src/orchestration-v2/{EventSink,EffectWorker,ProviderSessionManager}.ts`；原生 Codex／Claude 适配器。借鉴持久意图、会话与进程分离、能力边界，不复制其 OS 用户即环境的信任模型。
 - Codeg：`src-tauri/src/acp/{manager,event_stream,connection}.rs`、`acp_transcript.rs`。借鉴 ACP、历史恢复协调与有界重放，原生历史文件解析作为必要时的补充，不默认依赖所有私有格式。

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Check, FileText, X } from 'lucide-react';
-import { cn, Badge } from '@nexus/ui';
+import { cn, Badge } from '@axis/ui';
 import {
   EventKind,
   Task,
@@ -14,7 +14,7 @@ import {
   priorityOf,
   needsPriorityReview,
   taskViewStatus,
-} from '@nexus/core';
+} from '@axis/core';
 
 /** A quiet visual mark with a larger independent pointer target. */
 export function TaskCheckbox({

@@ -26,7 +26,7 @@ UI 验收纠正：已实现工作台布局和相关功能，但尚未完成与 T
 
 ## 生命周期与恢复
 
-- 浏览器离开、账号切换和 SSE 断线均不停止后台工作。Nexus 更新时宿主保持运行，新连接核对回执并补发事件；不重发整段初始 Prompt。
+- 浏览器离开、账号切换和 SSE 断线均不停止后台工作。Axis 更新时宿主保持运行，新连接核对回执并补发事件；不重发整段初始 Prompt。
 - 宿主也崩溃时，按 PID 与 Linux 进程出生标识检查旧进程组。原进程仍活着时拒绝创建重复 Provider；核对或显式结束后再恢复。磁盘状态损坏也停止自动恢复。
 - 中断需要 Provider 的结束确认；队列保留，显式继续才发送。停止持久会话需要确认进程组退出；失败时保留错误，不标为已停止。
 - Run 的 unknown 不等于 failed。核对 API 先检查远端状态，用户确认后只更新记录，不自动重发或回滚代码。正在执行的 Run 不能被人工核对为完成。
@@ -44,7 +44,7 @@ UI 验收纠正：已实现工作台布局和相关功能，但尚未完成与 T
 | ACP／DSH | 通用 ACP v1 入口可用，按握手提供恢复能力。本机 `dsh` 是 profile 启动器，不能据其存在宣称某个 DSH Agent 已认证；需填写底层实际 ACP 命令 |
 | 模型 | 创建时可选模型或 Provider 默认模型；已有会话的原位模型切换未暴露 |
 | 原生 TUI 接管、steering、fork、rollback | 当前适配层未开放这些控制能力，UI 不展示入口。人工终端可操作同一工作目录，但不等于接管同一原生会话 |
-| 多模态／语音、AG-UI／CopilotKit | 本次不新增这些可选扩展；Nexus 的消息、队列和权限仍只有服务端一份权威状态 |
+| 多模态／语音、AG-UI／CopilotKit | 本次不新增这些可选扩展；Axis 的消息、队列和权限仍只有服务端一份权威状态 |
 | 远端后端 | SSH、Docker、Kubernetes 的既有管理及传输保留；本次自动回归用临时实例和模拟边界，不把夹具测试称为所有真实集群／镜像已认证 |
 
 因此不能把本次发布描述为“任意已有 CLI TUI 都能无损转成网页聊天”，也不能将设计中所有可选能力标记为已认证。可用产品在创建界面选择；缺安装／认证会给出具体启动错误，历史与目录仍保留。
@@ -53,22 +53,22 @@ UI 验收纠正：已实现工作台布局和相关功能，但尚未完成与 T
 
 ```mermaid
 flowchart LR
-  Browser[网页对话] -->|REST 指令／SSE 事件| Nexus[Nexus 容器]
-  Nexus <-->|持久 SSH 通道| Host[执行主机上的 Nexus Agent 宿主]
+  Browser[网页对话] -->|REST 指令／SSE 事件| Axis[Axis 容器]
+  Axis <-->|持久 SSH 通道| Host[执行主机上的 Axis Agent 宿主]
   Host <-->|stdio JSON-RPC| Codex[每个 Agent 独立的 codex app-server]
   Codex <-->|执行用户配置的代理| Models[模型服务]
-  Terminal[网页终端 xterm] <-->|WebSocket| Nexus
-  Nexus <-->|独立 SSH PTY| Tmux[同工作目录的 tmux Shell]
+  Terminal[网页终端 xterm] <-->|WebSocket| Axis
+  Axis <-->|独立 SSH PTY| Tmux[同工作目录的 tmux Shell]
 ```
 
-图示为 SSH 环境的原生 Codex 路径。Docker 在 SSH 主机上通过容器 exec 进入；直连 Kubernetes 使用集群 exec 通道。浏览器不持有 SSH 或模型账号凭据。远端宿主保留执行过程和回执，Nexus 重启后重新连接，不重放初始任务。原生 Agent 的人工终端默认是同工作目录的 Shell；旧 tmux Agent 的终端才直接连接原 CLI。
+图示为 SSH 环境的原生 Codex 路径。Docker 在 SSH 主机上通过容器 exec 进入；直连 Kubernetes 使用集群 exec 通道。浏览器不持有 SSH 或模型账号凭据。远端宿主保留执行过程和回执，Axis 重启后重新连接，不重放初始任务。原生 Agent 的人工终端默认是同工作目录的 Shell；旧 tmux Agent 的终端才直接连接原 CLI。
 
-- `SSH 请求过多` 是 Nexus 短命令执行器原先每账号 4、全局 32 个并发的即时拒绝，不是模型请求限额。2026-11-28 改为同样并发上限的有限等待队列（每账号最多等待 32、全局 128），取消／超时请求不会再执行，等待时间计入总超时。相同执行身份的并发检查合并为一次；失败后可重试，账号归属验证不跳过。持久 Agent 通道及终端另有连接上限。
+- `SSH 请求过多` 是 Axis 短命令执行器原先每账号 4、全局 32 个并发的即时拒绝，不是模型请求限额。2026-11-28 改为同样并发上限的有限等待队列（每账号最多等待 32、全局 128），取消／超时请求不会再执行，等待时间计入总超时。相同执行身份的并发检查合并为一次；失败后可重试，账号归属验证不跳过。持久 Agent 通道及终端另有连接上限。
 - `failed to refresh available models: request timed out` 来自执行主机的 Codex 模型目录刷新。它与 SSH 限流是两条链路，不能仅凭 stderr 判断 turn 失败。排查时四个现有 Codex 进程均有代理变量；未携带凭据的目录请求经本地代理可快速获得 HTTP 401，只证明当时链路可达，不证明认证后的目录刷新成功。
 - 相同类型的模型诊断在 UI 中合并显示次数，展开后保留各条时间和完整原文；历史错误不等于当前执行状态，实际失败查看最近 Run。
-- `This conversation is read-only or unavailable; no operation was sent` 与 `open in another app` 是 Codex 会话占用保护，区别于文件系统的 read-only sandbox。Nexus 当前使用独立 stdio Provider，没有实现让外部 CLI 自动接入同一 Provider 的能力；从另一进程恢复相同历史 ID 不等于共用实时会话。
+- `This conversation is read-only or unavailable; no operation was sent` 与 `open in another app` 是 Codex 会话占用保护，区别于文件系统的 read-only sandbox。Axis 当前使用独立 stdio Provider，没有实现让外部 CLI 自动接入同一 Provider 的能力；从另一进程恢复相同历史 ID 不等于共用实时会话。
 
-官方文档提供 `codex --remote` 接入同一 App Server 的模式。要实现 Nexus／CLI 双入口，后续需设计共同会话端点、认证与 SSH 转发、完整事件订阅、审批响应仲裁及输入串行化，不能靠删除锁文件或启动两个独立 writer 达成。官方依据：[App Server](https://learn.chatgpt.com/docs/app-server)、[Codex 更新记录](https://learn.chatgpt.com/docs/changelog)。
+官方文档提供 `codex --remote` 接入同一 App Server 的模式。要实现 Axis／CLI 双入口，后续需设计共同会话端点、认证与 SSH 转发、完整事件订阅、审批响应仲裁及输入串行化，不能靠删除锁文件或启动两个独立 writer 达成。官方依据：[App Server](https://learn.chatgpt.com/docs/app-server)、[Codex 更新记录](https://learn.chatgpt.com/docs/changelog)。
 
 终端复制／粘贴支持用户触发的 Clipboard API 和 HTTP 降级：复制控件保留 xterm 选区，临时复制输入位于当前弹窗焦点范围内；剪贴板读取不可用时提供可编辑粘贴区，确认后才发送。保留原生粘贴和 bracketed-paste 语义，大文本按 WebSocket 帧限额分片。Mac 在应用接管鼠标时按 Option 强制选择，其他系统按 Shift；有选区时支持复制快捷键，无选区时 Ctrl+C 仍发送终端中断。
 
@@ -93,11 +93,11 @@ flowchart LR
 
 ### 已部署
 
-已部署至 `http://115.190.3.4:30090`，构建镜像 `nexus:agent-system-20261127`。容器 healthy；线上主入口、Agent／Workspace 路由、移动布局、JS/CSS、Swagger 与公开 Guide 验证通过。匿名请求 Agent／Provider 控制接口返回 401。
+已部署至 `http://115.190.3.4:30090`，构建镜像 `axis:agent-system-20261127`。容器 healthy；线上主入口、Agent／Workspace 路由、移动布局、JS/CSS、Swagger 与公开 Guide 验证通过。匿名请求 Agent／Provider 控制接口返回 401。
 
 发布前后用户、文档、连接档案和普通 API Token 的数量一致，文档快照摘要一致；原有 tmux server、Shell 和 Codex 进程保留。验证没有新增生产账号、修改任务或向 Agent 发送指令。
 
-完整数据备份：`backups/agent-system-20261127-012931-data.tgz`。回滚镜像：`nexus:rollback-agent-system-20261127-012931`。回滚限制见 RUNBOOK，新原生会话建立后不能盲目降级。
+完整数据备份：`backups/agent-system-20261127-012931-data.tgz`。回滚镜像：`axis:rollback-agent-system-20261127-012931`。回滚限制见 RUNBOOK，新原生会话建立后不能盲目降级。
 
 ### 旧终端 Agent 空白修复（2026-11-27）
 
@@ -105,7 +105,7 @@ flowchart LR
 
 通过全量类型检查、35 项服务端定向测试、1 项前端投影测试及 13 项 Agent 浏览器回归；额外查看了旧会话的桌面和 390 px 截图。生产使用现有登录身份只读请求历史，确认首屏返回 1 条用户指令、1 份终端快照及 4 条错误，隐藏状态不再占位。原 tmux/Codex 进程、用户和文档快照保留。
 
-已部署镜像 `nexus:agent-history-20261127`。这项修复不等于导入旧 Codex 原生聊天历史，旧 Agent 的完整 CLI 会话仍通过原终端查看。
+已部署镜像 `axis:agent-history-20261127`。这项修复不等于导入旧 Codex 原生聊天历史，旧 Agent 的完整 CLI 会话仍通过原终端查看。
 
 ### 当前工作导航修正（2026-11-27）
 
@@ -113,9 +113,9 @@ flowchart LR
 
 全量类型检查、构建及任务分组服务端定向测试通过。浏览器回归 16 项通过：首轮 15 项通过，1 项旧验收测试补充 `/api/agent-workbench` 测试数据后单独重跑通过。新增回归覆盖侧栏稳定、同 Task 多 Agent、项目视图记忆、无日期任务定位、看板自动刷新及匿名空态；已检查桌面和 390 px 截图。
 
-已部署镜像 `nexus:current-work-20261127`；健康检查、线上 JS/CSS、公开 Guide/Swagger、匿名接口保护和现有身份的只读历史／看板请求通过。用户与文档快照保持一致，原有 tmux/Codex 进程保留。完整数据备份为 `backups/current-work-20261127-101518-data.tgz`，回滚镜像为 `nexus:rollback-current-work-20261127-101518`。
+已部署镜像 `axis:current-work-20261127`；健康检查、线上 JS/CSS、公开 Guide/Swagger、匿名接口保护和现有身份的只读历史／看板请求通过。用户与文档快照保持一致，原有 tmux/Codex 进程保留。完整数据备份为 `backups/current-work-20261127-101518-data.tgz`，回滚镜像为 `axis:rollback-current-work-20261127-101518`。
 
-对当前运行中的 Codex 进程核查：通过 `NEXUS_AGENT_TOKEN_FILE` 获取 Nexus 任务范围凭据，文件权限 `0600`，进程环境无明文 `NEXUS_AGENT_TOKEN`。部署后使用该文件读取绑定 Task 上下文得到 HTTP 200，Task ID 匹配。未轮换凭据或向真实 Agent 发送测试指令；凭据值未写入日志或文档。
+对当前运行中的 Codex 进程核查：通过 `NEXUS_AGENT_TOKEN_FILE` 获取 Axis 任务范围凭据，文件权限 `0600`，进程环境无明文 `NEXUS_AGENT_TOKEN`。部署后使用该文件读取绑定 Task 上下文得到 HTTP 200，Task ID 匹配。未轮换凭据或向真实 Agent 发送测试指令；凭据值未写入日志或文档。
 
 ### 连续对话、终端切换和澄清问答（2026-11-27）
 
@@ -126,7 +126,7 @@ flowchart LR
 
 验证：全量类型检查、构建通过；服务端相关 43 项与新增原生多选题定向 1 项通过。18 项浏览器回归通过，扩大问题区后又复验建议、澄清和终端 3 项；已检查桌面、390 px 问题卡与完整终端截图。记录在 `.preview.local/agent-dialogue-20261127/`。
 
-已部署 `nexus:agent-dialogue-20261127`。线上健康、静态资源、Swagger、公开 Guide、旧会话与看板的只读请求通过；现有 Codex 凭据读取新上下文 HTTP 200，包含交互说明与问题记录。用户与文档快照一致，原进程保留，没有向真实 Agent 发送测试指令。完整备份 `backups/agent-dialogue-20261127-104227-data.tgz`，回滚镜像 `nexus:rollback-agent-dialogue-20261127-104227`。
+已部署 `axis:agent-dialogue-20261127`。线上健康、静态资源、Swagger、公开 Guide、旧会话与看板的只读请求通过；现有 Codex 凭据读取新上下文 HTTP 200，包含交互说明与问题记录。用户与文档快照一致，原进程保留，没有向真实 Agent 发送测试指令。完整备份 `backups/agent-dialogue-20261127-104227-data.tgz`，回滚镜像 `axis:rollback-agent-dialogue-20261127-104227`。
 
 已有会话无需重建；其保存的初始 Prompt 不强制覆盖。下一次读取任务上下文时可获得新交互协议；动态建议／问题卡需要 Agent 使用原生工具或上报对应结构化字段，不从任意自然语言回复猜测并执行操作。
 
@@ -134,14 +134,14 @@ flowchart LR
 
 - 创建界面明确区分 Git worktree（检出代码和独立分支）、空目录（无仓库／分支）及自定义目录（使用已有内容）；空目录也校验名称，仓库能力以当前选择的 Workspace／模板为准。
 - 默认 Prompt 合并上下文读取要求，保留范围澄清、认证、CAS 写回和报告协议；删除 UI 轮次按钮说明，问答／建议格式仅由上下文 `interactionGuide` 提供。已有会话的历史 Prompt 不强制覆盖。
-- 服务器档案增加按账号保存的 Agent 代理开关、URL 和 `NO_PROXY`，旧请求省略字段时保留配置。SSH／独立用户中的原生及新 tmux Agent 在启动时注入代理；不改宿主 shell 配置、不影响 Nexus 的 SSH 客户端、不将主机 loopback 代理套用到容器／Pod。Nexus 回调主机自动直连。
+- 服务器档案增加按账号保存的 Agent 代理开关、URL 和 `NO_PROXY`，旧请求省略字段时保留配置。SSH／独立用户中的原生及新 tmux Agent 在启动时注入代理；不改宿主 shell 配置、不影响 Axis 的 SSH 客户端、不将主机 loopback 代理套用到容器／Pod。Axis 回调主机自动直连。
 - 日志展示清理 ANSI 控制字符，为模型目录刷新超时、等待网络提供解释与可展开原文；stderr 不决定会话成败。
 
 现场排查确认：故障 Codex 已完成握手和 turn/start，但进程没有代理变量，执行主机直连 ChatGPT 超时，本地 HTTP 代理可达。上线后按用户要求配置其服务器连接的默认代理；通过原生取消回执、停止和恢复流程保留同一个 thread、工作目录及消息 ID，不重发初始任务。新 Codex 进程确实加载代理，外网请求 HTTP 200；任务范围凭据文件权限 0600，读取绑定 Task 上下文 HTTP 200。恢复后处于 idle，未向生产 Agent 发送验证指令或代用户继续执行任务；网络连通不代替真实工作结果验证。
 
 验证：全量类型检查与构建通过；服务端 61 项相关回归及代理单测 1 项通过，新增同会话停止／恢复不重放的定向测试通过；前端单测 2 项、浏览器回归 15 项通过，最终目录切换和诊断调整再复验 4 项。截图检查覆盖创建窗口手机布局和代理设置。记录位于 `.preview.local/agent-startup-20261127/`。
 
-已部署 `nexus:agent-startup-20261127`。健康、线上 JS/CSS、公开 Guide／Swagger、匿名接口保护及已有会话只读请求通过。完整备份 `backups/agent-startup-20261127-112409-data.tgz`，回滚镜像 `nexus:rollback-agent-startup-20261127-112409`。任务、习惯、资源等语义数据与备份一致；重连客户端在服务器档案新增 `agentProxy` 字段，因此不能用全库二进制哈希一致来描述本次升级。原终端 Agent 保留运行，故障原生 Agent 的进程仅在明确恢复操作中替换。
+已部署 `axis:agent-startup-20261127`。健康、线上 JS/CSS、公开 Guide／Swagger、匿名接口保护及已有会话只读请求通过。完整备份 `backups/agent-startup-20261127-112409-data.tgz`，回滚镜像 `axis:rollback-agent-startup-20261127-112409`。任务、习惯、资源等语义数据与备份一致；重连客户端在服务器档案新增 `agentProxy` 字段，因此不能用全库二进制哈希一致来描述本次升级。原终端 Agent 保留运行，故障原生 Agent 的进程仅在明确恢复操作中替换。
 
 
 ### Workspace 可靠性与任务层级（2026-11-28）
@@ -155,7 +155,7 @@ flowchart LR
 
 验证：全量类型检查、UI Token 检查与构建通过；全量单测 467 项通过、2 项可选外部集成跳过。随后补充真实 tmux 回归，最终服务端定向测试 47 项通过；浏览器关联回归 12 项通过，移动端目录提示调整后再复验 3 项。目录查询使用临时目录与真实 Git 仓库；删除保护、停止失败与幂等重试使用隔离夹具，未销毁生产 Workspace。
 
-发布保留同期 `a1478ff` 的 Slate／森林绿 UI 更新，镜像为 `nexus:workspace-reliability-20261128`。完整数据备份为 `backups/workspace-reliability-20261128-004322-data.tgz`，回滚镜像为 `nexus:rollback-workspace-reliability-20261128-004322`。部署前后用户、文档、服务器档案与普通 API Token 数量一致，文档快照摘要一致，既有 tmux、Shell 和 Agent 进程保留。
+发布保留同期 `a1478ff` 的 Slate／森林绿 UI 更新，镜像为 `axis:workspace-reliability-20261128`。完整数据备份为 `backups/workspace-reliability-20261128-004322-data.tgz`，回滚镜像为 `axis:rollback-workspace-reliability-20261128-004322`。部署前后用户、文档、服务器档案与普通 API Token 数量一致，文档快照摘要一致，既有 tmux、Shell 和 Agent 进程保留。
 
 生产检查覆盖健康、线上静态资源、Swagger／公开 Guide、匿名接口保护、现有 Agent 凭据读取层级、仓库与分支提示、Workspace 管理页及会话页。终端入口已连接并收到实际屏幕输出，浏览器截图确认 Shell 提示符可见，切回对话后历史回复可见；未向终端输入命令或向 Agent 发送测试任务。记录和截图位于 `.preview.local/workspace-reliability-20261128/`。
 
@@ -167,7 +167,7 @@ flowchart LR
 
 全量类型检查、UI Token 检查和构建通过；服务端关联回归 56 项通过，新增身份合并测试后队列／可靠性专项 11 项通过（与前述回归有重叠）。前端诊断单测 2 项、浏览器 10 项通过，其中剪贴板覆盖真实浏览器剪贴板、HTTP 降级、原生粘贴、取消不发送、中文与 emoji 大文本分片及 Ctrl+C 中断。独立 tmpfs 容器验证发布包与全部 JS/CSS 文件摘要，随后生产只读验证现有会话、真实终端连接和粘贴面板；没有向生产终端或 Agent 发送测试内容。
 
-上线镜像 `nexus:session-reliability-20261128`，镜像 ID `sha256:933a32151a6add3a88d034e0769581f6798004d9a3703929f9fa201561af7bd2`。标签记录基点 `ce08d98` 与 dirty 状态，构建产物清单和源码差异保存在 `.preview.local/session-reliability-20261128/`。容器 healthy，任务文档摘要与账号／连接档案数量保持一致，已核查的四个原生 Codex 进程及原 tmux 进程保留。备份 `backups/session-reliability-20261128-143221-data.tgz`，回滚镜像 `nexus:rollback-session-reliability-20261128-143221`。
+上线镜像 `axis:session-reliability-20261128`，镜像 ID `sha256:933a32151a6add3a88d034e0769581f6798004d9a3703929f9fa201561af7bd2`。标签记录基点 `ce08d98` 与 dirty 状态，构建产物清单和源码差异保存在 `.preview.local/session-reliability-20261128/`。容器 healthy，任务文档摘要与账号／连接档案数量保持一致，已核查的四个原生 Codex 进程及原 tmux 进程保留。备份 `backups/session-reliability-20261128-143221-data.tgz`，回滚镜像 `axis:rollback-session-reliability-20261128-143221`。
 
 ### 终端配色、诊断恢复证据与架构图（2026-11-28）
 
@@ -179,4 +179,4 @@ flowchart LR
 
 验证：全量类型检查、UI Token 检查及构建通过；40 项服务端 Agent 回归、3 项诊断单测、14 项相关浏览器回归通过。15 张 Mermaid 图均实际渲染成功，已审查桌面浅色／深色和 390 px 终端截图。独立 tmpfs 容器校验健康与 48 个静态资源摘要。线上检查现有 Workspace／Agent 页面、终端连接、主题切换与真实历史归档均通过，未发送终端命令或 Agent 消息。
 
-最终镜像 `nexus:terminal-theme-architecture-20261128`，ID `sha256:a1057851fd98510abc380142f4c036f533a653a9409b31d2ee752d23e97b6a80`；完整备份 `backups/terminal-theme-architecture-20261128-151716-data.tgz`，回滚镜像 `nexus:rollback-terminal-theme-architecture-20261128-151716`。容器 healthy，任务文档摘要及账号／连接档案数量保持一致，已核查的原生 Codex、宿主及 tmux 进程保留。构建、截图、源码快照和验证记录位于 `.preview.local/terminal-theme-architecture-20261128/`。
+最终镜像 `axis:terminal-theme-architecture-20261128`，ID `sha256:a1057851fd98510abc380142f4c036f533a653a9409b31d2ee752d23e97b6a80`；完整备份 `backups/terminal-theme-architecture-20261128-151716-data.tgz`，回滚镜像 `axis:rollback-terminal-theme-architecture-20261128-151716`。容器 healthy，任务文档摘要及账号／连接档案数量保持一致，已核查的原生 Codex、宿主及 tmux 进程保留。构建、截图、源码快照和验证记录位于 `.preview.local/terminal-theme-architecture-20261128/`。

@@ -11,3 +11,4 @@ export * from './components/dropdown';
 export * from './components/misc';
 export * from './components/select';
 export * from './components/popover';
+export * from './components/brand-logo';

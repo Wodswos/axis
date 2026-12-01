@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { WorkspaceAgent, AgentRoundState } from '@nexus/core';
+import type { WorkspaceAgent, AgentRoundState } from '@axis/core';
 import { agentActivityKind, taskAgentActivity } from '../src/shared/taskAgentActivity';
 
 const agent = (id: string, state: WorkspaceAgent['state'], round?: AgentRoundState): WorkspaceAgent => ({

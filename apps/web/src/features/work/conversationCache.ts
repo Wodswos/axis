@@ -1,4 +1,4 @@
-import type { ConversationItem, ConversationSnapshot } from "@nexus/core";
+import type { ConversationItem, ConversationSnapshot } from "@axis/core";
 import type { WorkspaceAgentView } from "@/shared/agentWorkspaceApi";
 const prefix = (user: string) => `nexus:conversation-cache:${user}:`;
 export function clearConversationCache(user: string, id: string) {

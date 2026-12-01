@@ -94,12 +94,12 @@ async function main(args) {
   if (process.platform !== 'darwin') throw new Error('Native release requires macOS.');
 
   // Both builds share web/dist, and both installers touch local devices.
-  if (process.env.NEXUS_NATIVE_RELEASE_LOCKED !== '1') {
-    const directory = join(homedir(), 'Library', 'Caches', 'nexus-native-release');
+  if (process.env.AXIS_NATIVE_RELEASE_LOCKED !== '1') {
+    const directory = join(homedir(), 'Library', 'Caches', 'axis-native-release');
     await mkdir(directory, { recursive: true, mode: 0o700 });
     try {
       await run('/usr/bin/lockf', ['-k', '-t', '0', join(directory, 'release.lock'), process.execPath, script, ...args], {
-        env: { NEXUS_NATIVE_RELEASE_LOCKED: '1' },
+        env: { AXIS_NATIVE_RELEASE_LOCKED: '1' },
       });
     } catch (error) {
       if (error.code !== 1) throw error;

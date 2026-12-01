@@ -69,7 +69,7 @@ const environmentFor = (
 });
 
 function fixture(runtime: WorkspaceConfig['runtime'] = 'ssh') {
-  const dir = mkdtempSync(join(tmpdir(), 'nexus-workspace-'));
+  const dir = mkdtempSync(join(tmpdir(), 'axis-workspace-'));
   const db = new DB(dir),
     calls: { command: string; input?: string }[] = [];
   const state = {
@@ -104,9 +104,9 @@ function fixture(runtime: WorkspaceConfig['runtime'] = 'ssh') {
     },
     async (_connection, command, options) => {
       calls.push({ command, input: options?.input });
-      if (command.includes('NEXUS_HOME=')) return success('NEXUS_HOME=/home/fixture\n');
-      if(command.includes("NEXUS_MACHINE="))return success("NEXUS_UID=1000\nNEXUS_MACHINE=fixture-machine\n");
-      if (options?.input?.includes('# nexus:bootstrap')) {
+      if (command.includes('AXIS_HOME=')) return success('AXIS_HOME=/home/fixture\n');
+      if(command.includes("AXIS_MACHINE="))return success("AXIS_UID=1000\nAXIS_MACHINE=fixture-machine\n");
+      if (options?.input?.includes('# axis:bootstrap')) {
         if (state.failBootstrap)
           return {
             code: 1,
@@ -115,9 +115,9 @@ function fixture(runtime: WorkspaceConfig['runtime'] = 'ssh') {
           };
         state.session =
           /tmux new-session -d -s '([^']+)'/.exec(options.input)?.[1] ?? 'dev';
-        return success('NEXUS_DIRECTORY=/workspace\n');
+        return success('AXIS_DIRECTORY=/workspace\n');
       }
-      if (command.includes('# nexus:deliver')) {
+      if (command.includes('# axis:deliver')) {
         if (state.deliveryDelayMs)
           await new Promise((resolve) =>
             setTimeout(resolve, state.deliveryDelayMs),
@@ -170,11 +170,21 @@ async function settled<T extends { state: string }>(read: () => T): Promise<T> {
 }
 
 describe('workspace environment and delivery service', () => {
+  it('resumes an existing container under its persisted name after a product rename', async () => {
+    const { service, db, calls } = fixture('docker');
+    const environment = { ...environmentFor('docker'), state: 'paused' as const, resourceId: 'container123' };
+    db.saveWorkspaceRecord('a', 'environment', environment, 'legacy-rename', 'legacy-rename');
+    service.resume('a', environment.id);
+    const resumed = await settled(() => service.environment('a', environment.id));
+    expect(resumed).toMatchObject({ state: 'ready', resourceId: 'container123' });
+    expect(calls.some(call => call.input?.includes('nexus-test-env'))).toBe(true);
+    expect(calls.some(call => call.input?.includes('axis-test-env'))).toBe(false);
+  });
   it('prepares an on-demand SSH Workspace without tmux and keeps it ready without a terminal',async()=>{
     const {service,config,calls}=fixture();
     const environment=service.create('a','task','native-workspace',{...config,terminalPolicy:'on-demand'});
     expect((await settled(()=>service.environment('a',environment.id))).state).toBe('ready');
-    const bootstrap=calls.find(call=>call.input?.includes('# nexus:bootstrap'))!.input!;
+    const bootstrap=calls.find(call=>call.input?.includes('# axis:bootstrap'))!.input!;
     expect(bootstrap).not.toContain('tmux');
     expect((await service.check('a',environment.id)).state).toBe('ready');
   });
@@ -223,7 +233,7 @@ describe('workspace environment and delivery service', () => {
       config.directory = '/changed';
       expect(ready.config.directory).toBe('');
       expect(
-        calls.filter((call) => call.input?.includes('# nexus:bootstrap')),
+        calls.filter((call) => call.input?.includes('# axis:bootstrap')),
       ).toHaveLength(1);
       expect(() => service.environment('b', created.id)).toThrow(/不存在/);
       const stopped = await service.stop('a', created.id);
@@ -264,7 +274,7 @@ describe('workspace environment and delivery service', () => {
       ),
     ).toMatchObject({ state: 'delivered', text });
     const deliveries = calls.filter((call) =>
-      call.command.includes('# nexus:deliver'),
+      call.command.includes('# axis:deliver'),
     );
     expect(deliveries).toHaveLength(1);
     expect(deliveries[0]!.input).toBe(text);
@@ -312,7 +322,7 @@ describe('workspace environment and delivery service', () => {
           )!,
       ),
     ).toMatchObject({ state: 'failed', error: expect.stringMatching(/Shell/) });
-    expect(calls.some((call) => call.command.includes('# nexus:deliver'))).toBe(
+    expect(calls.some((call) => call.command.includes('# axis:deliver'))).toBe(
       false,
     );
     state.host = 'changed@host';
@@ -416,7 +426,7 @@ describe('workspace environment and delivery service', () => {
     });
     await new Promise((resolve) => setTimeout(resolve, 30));
     expect(
-      calls.filter((call) => call.command.includes('# nexus:deliver')),
+      calls.filter((call) => call.command.includes('# axis:deliver')),
     ).toHaveLength(1);
     await expect(service.stop('a', second.id)).rejects.toThrow(/仍在执行/);
     expect(
@@ -433,7 +443,7 @@ describe('workspace environment and delivery service', () => {
     ).toMatchObject({ state: 'delivered' });
     expect(
       calls
-        .filter((call) => call.command.includes('# nexus:deliver'))
+        .filter((call) => call.command.includes('# axis:deliver'))
         .map((call) => call.input),
     ).toEqual(['first', 'second']);
   });
@@ -481,7 +491,7 @@ describe('runtime command safety', () => {
   it.skipIf(!kubectlExecutable)(
     'uses a UID precondition through the real kubectl client against a local mock API',
     async () => {
-      const dir = mkdtempSync(join(tmpdir(), 'nexus-kubectl-runtime-'));
+      const dir = mkdtempSync(join(tmpdir(), 'axis-kubectl-runtime-'));
       const received: { method?: string; url?: string; body: string }[] = [];
       const server = createServer((request, response) => {
         let body = '';
@@ -559,7 +569,7 @@ describe('runtime command safety', () => {
     20000,
   );
   it('stops provisioning immediately when an existing resource belongs to another account', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'nexus-runtime-owner-'));
+    const dir = mkdtempSync(join(tmpdir(), 'axis-runtime-owner-'));
     cleanup.push(() => rmSync(dir, { recursive: true, force: true }));
     const unexpected = join(dir, 'unexpected');
     writeFileSync(
@@ -625,7 +635,7 @@ describe('runtime command safety', () => {
   it.skipIf(!tmuxExecutable)(
     'executes bootstrap and literal delivery through an isolated real tmux socket',
     async () => {
-      const dir = mkdtempSync(join(tmpdir(), 'nexus-tmux-runtime-'));
+      const dir = mkdtempSync(join(tmpdir(), 'axis-tmux-runtime-'));
       const socket = join(dir, 'socket'),
         output = join(dir, 'output'),
         envFile = join(dir, 'env');

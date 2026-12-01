@@ -6,15 +6,15 @@ import { shellQuote as q } from '../connections';
 export function agentRuntimeSetup(executable: string): string {
   return [
     `if ! command -v ${q(executable)} >/dev/null 2>&1; then`,
-    '  nexus_nvm_dir=${NVM_DIR:-${HOME:-}/.nvm}',
-    '  if [ -n "${HOME:-}" ] && [ -s "$nexus_nvm_dir/nvm.sh" ]; then',
-    '    export NVM_DIR="$nexus_nvm_dir"',
+    '  axis_nvm_dir=${NVM_DIR:-${HOME:-}/.nvm}',
+    '  if [ -n "${HOME:-}" ] && [ -s "$axis_nvm_dir/nvm.sh" ]; then',
+    '    export NVM_DIR="$axis_nvm_dir"',
     '    if . "$NVM_DIR/nvm.sh" --no-use >/dev/null 2>&1; then',
-    '      nexus_node=$(nvm which default 2>/dev/null) || nexus_node=',
-    '      case "$nexus_node" in /*/node) if [ -x "$nexus_node" ]; then PATH="${nexus_node%/node}:$PATH"; export PATH; fi ;; esac',
+    '      axis_node=$(nvm which default 2>/dev/null) || axis_node=',
+    '      case "$axis_node" in /*/node) if [ -x "$axis_node" ]; then PATH="${axis_node%/node}:$PATH"; export PATH; fi ;; esac',
     '    fi',
     '  fi',
-    '  unset nexus_nvm_dir nexus_node',
+    '  unset axis_nvm_dir axis_node',
     'fi',
   ].join('\n');
 }

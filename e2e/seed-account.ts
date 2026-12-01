@@ -7,8 +7,8 @@ import { hashPassword } from '../apps/server/src/security';
 /** Non-auth UI tests get independent accounts without consuming the HTTP login quota.
  * Auth and account-switching specs still exercise real registration/login routes. */
 export async function seedAccount(context: BrowserContext) {
-  const directory = process.env.NEXUS_E2E_DATA_DIR;
-  if (!directory || dirname(directory) !== tmpdir() || !basename(directory).startsWith('nexus-e2e-')) {
+  const directory = process.env.AXIS_E2E_DATA_DIR;
+  if (!directory || dirname(directory) !== tmpdir() || !basename(directory).startsWith('axis-e2e-')) {
     throw new Error('Account fixtures require the isolated Playwright database');
   }
   const { hash, salt } = await hashPassword('fixture-password');

@@ -1,8 +1,8 @@
 import React from 'react';
 import { useNavigate } from 'react-router';
-import { Badge } from '@nexus/ui';
-import { GALLERIES, GalleryNode, buildImportTasks, countNodes } from '@nexus/core';
-import { useNexus, useNexusData } from '@nexus/crdt';
+import { Badge } from '@axis/ui';
+import { GALLERIES, GalleryNode, buildImportTasks, countNodes } from '@axis/core';
+import { useAxis, useAxisData } from '@axis/crdt';
 
 function TreeNode({ node, depth }: { node: GalleryNode; depth: number }) {
   return (
@@ -24,8 +24,8 @@ function TreeNode({ node, depth }: { node: GalleryNode; depth: number }) {
 }
 
 export default function GalleryPage() {
-  const data = useNexusData();
-  const store = useNexus();
+  const data = useAxisData();
+  const store = useAxis();
   const navigate = useNavigate();
   const g = GALLERIES[0];
 

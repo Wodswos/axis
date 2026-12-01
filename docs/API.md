@@ -1,14 +1,14 @@
 # Agent REST API
 
-本文面向 Nexus 用户、API 客户端开发者和 Agent 调用方，说明如何认证、调用接口与处理错误。
+本文面向 Axis 用户、API 客户端开发者和 Agent 调用方，说明如何认证、调用接口与处理错误。
 Workspace 会话新增的执行凭据与回报接口见本文末尾「Workspace 与 Agent 接口」，它与通用业务 Token 分别授权。
-需要让 Agent 直接执行工作管理操作时，使用配套的 [nexus-api Skill](skills/nexus-api/SKILL.md)：
+需要让 Agent 直接执行工作管理操作时，使用配套的 [axis-api Skill](skills/axis-api/SKILL.md)：
 它提供目标定位、分页查询、最小字段更新、打卡／复盘流程及重试规则。Skill 目录可独立复制给支持
-`SKILL.md` 的 Agent 加载；示例请求：「使用 nexus-api，列出 Serve 项目所有进行中的任务」。
+`SKILL.md` 的 Agent 加载；示例请求：「使用 axis-api，列出 Serve 项目所有进行中的任务」。
 
 也可直接把[公开的 Agent 使用指南](http://115.190.3.4:30090/api/guide.md)交给 Agent，无需复制文件或安装 Skill。
 [SKILL.md 下载地址](http://115.190.3.4:30090/api/skill.md)与指南使用同一份源文档，随服务构建发布。
-配置好 `NEXUS_TOKEN`（兼容 `CORTEX_TOKEN`）后，只需给 Agent 这样的 Prompt：
+配置好 `AXIS_TOKEN`（兼容旧配置 `NEXUS_TOKEN` / `CORTEX_TOKEN`）后，只需给 Agent 这样的 Prompt：
 
 > 请阅读 http://115.190.3.4:30090/api/guide.md，按指南连接这个实例，帮我列出 Serve 项目所有进行中的任务。使用已配置的 API Token；缺少时提示我配置。
 
@@ -17,7 +17,7 @@ Workspace 会话新增的执行凭据与回报接口见本文末尾「Workspace 
 Swagger：[在线交互文档](http://115.190.3.4:30090/api/docs)。机器可读的 OpenAPI 3.0 文档：
 [openapi.json](http://115.190.3.4:30090/api/openapi.json)。Swagger 的 JS/CSS 随服务部署，不依赖外部 CDN。
 
-API 基址为 `http://115.190.3.4:30090/api/v1`。如果使用自己的 Nexus 实例，替换来源地址，
+API 基址为 `http://115.190.3.4:30090/api/v1`。如果使用自己的 Axis 实例，替换来源地址，
 保留 `/api/v1`、`/api/docs` 和 `/api/openapi.json` 路径。
 
 在应用「设置 → Agent API」创建独立 Token，选择只读、读写或读写与执行及有效期。Token 只显示一次，
@@ -27,12 +27,12 @@ Token 管理使用现有登录 Cookie：`GET/POST /api/tokens`、`DELETE /api/to
 Agent Token 不能给自己创建新 Token。Token 不包含在任务 JSON 备份中。
 
 ```bash
-export NEXUS_URL='http://115.190.3.4:30090'
-# 从安全存储载入 NEXUS_TOKEN，不要提交到仓库或放进 URL。
-curl "$NEXUS_URL/api/v1/projects" -H "Authorization: Bearer $NEXUS_TOKEN"
-curl "$NEXUS_URL/api/v1/tasks?status=doing&limit=100" -H "Authorization: Bearer $NEXUS_TOKEN"
-curl "$NEXUS_URL/api/v1/tasks" \
-  -H "Authorization: Bearer $NEXUS_TOKEN" -H 'Content-Type: application/json' \
+export AXIS_URL='http://115.190.3.4:30090'
+# 从安全存储载入 AXIS_TOKEN，不要提交到仓库或放进 URL。
+curl "$AXIS_URL/api/v1/projects" -H "Authorization: Bearer $AXIS_TOKEN"
+curl "$AXIS_URL/api/v1/tasks?status=doing&limit=100" -H "Authorization: Bearer $AXIS_TOKEN"
+curl "$AXIS_URL/api/v1/tasks" \
+  -H "Authorization: Bearer $AXIS_TOKEN" -H 'Content-Type: application/json' \
   -H 'Idempotency-Key: example-create-task-001' \
   -d '{"title":"整理本周计划","status":"todo","parentId":"PROJECT_ID","priority":"P1","dueAt":1796205600000}'
 ```
@@ -41,14 +41,14 @@ curl "$NEXUS_URL/api/v1/tasks" \
 
 ## 结构化 Agent 工作流（1.1）
 
-Skill 入口与参考文档分别随构建发布于 `/api/guide.md` 和 `/api/references/{tasks,execution,bound-agent,feedback,habits-reviews}.md`。本地安装需复制整个 `docs/skills/nexus-api/` 目录；远程入口按相对链接按需读取。
+Skill 入口与参考文档分别随构建发布于 `/api/guide.md` 和 `/api/references/{tasks,execution,bound-agent,feedback,habits-reviews}.md`。本地安装需复制整个 `docs/skills/axis-api/` 目录；远程入口按相对链接按需读取。
 
 | 用户需求 | 接口与约定 |
 | --- | --- |
 | 快速掌握 workspace | `GET /api/v1/context` 返回全局计数、分页活动根节点和规范；`GET /api/v1/tasks/{id}/context` 返回目标正文、完整路径、分页子节点、资源及继承绑定，项目 ID 也支持。无需读完整账号正文。 |
 | 在正确位置创建 Task | 按 ID／完整路径定位；创建 TODO 必须显式 parentId（顶层 null）、priority=P0–P3、dueAt=UTC epoch 毫秒。startAt 可选，不晚于 dueAt。时间／优先级缺失需澄清或使用用户已有明确约定。 |
-| 完整简练的变更回执 | 成功写入在原 data 外追加 change：业务含字段 before/after、级联对象、路径／链接和 changedCount；长正文用字符数及 SHA-256。正文接口给前后版本；异步执行给 accepted 与资源状态。详见 [反馈约定](skills/nexus-api/references/feedback.md)。 |
-| 创建受管 Workspace／Agent | 用 execute Token 读取有效配置／已有实例／会话，调用 `/api/v1/tasks/{taskId}/workspace-launch` 或 `/agents`，轮询真实环境／Agent 状态。详见 [执行流程](skills/nexus-api/references/execution.md)。 |
+| 完整简练的变更回执 | 成功写入在原 data 外追加 change：业务含字段 before/after、级联对象、路径／链接和 changedCount；长正文用字符数及 SHA-256。正文接口给前后版本；异步执行给 accepted 与资源状态。详见 [反馈约定](skills/axis-api/references/feedback.md)。 |
+| 创建受管 Workspace／Agent | 用 execute Token 读取有效配置／已有实例／会话，调用 `/api/v1/tasks/{taskId}/workspace-launch` 或 `/agents`，轮询真实环境／Agent 状态。详见 [执行流程](skills/axis-api/references/execution.md)。 |
 | 结束必须文档化 | `POST /api/v1/tasks/{id}/close` 原子创建子文本节点、回填摘要及链接、设置 done/archived；绑定 Agent report 也始终文档化，但不自动完成 TODO。 |
 
 `/close` 请求为 `{status:"done"|"archived",summary,document:{title,notes}}`，必须带 GET 单任务的准确 If-Match，推荐 Idempotency-Key；返回 `{data:{task,document},change}`。summary 最多 2000 字符，document.notes 非空且最多 95000 字符。工单及文档实际正文各不超过 100000 字符；失败不会只保存一半。文档包含结果、关键决策、实际验证、真实产物及遗留事项。重复结束返回 409；同幂等键成功回放不重复创建文档。
@@ -151,11 +151,11 @@ requestId 为 1–128 位字母、数字、下划线或连字符，相同逻辑�
 
 组合创建传入 `{requestId,config,name?,workspaceId?,resourceId?,agent?}`。`agent` 提供 name、mode（codex、claude、acp，及兼容旧记录的 tmux）、command、可选的 prompt、workspaceId、directory、worktree、worktreeName、productId 和 round。已有 pane 可用 pane 对象关联；productId 必须与 mode 匹配，round 使用下文的轮次字段；省略时创建 kind=auto 的轮次，让 Agent 根据 Task 和 Prompt 自主判断本轮工作。name 是创建前展示的实例名称，workspaceId 是所采用的模板 ID；省略 agent 仅创建环境。「创建 Workspace」默认勾选同时创建 Agent，「创建 Agent」入口总会启动会话。worktree=true 与非空 directory 互斥，worktreeName 仅允许 1–80 位字母、数字、短横线或下划线，当前环境中重复名称返回 409。创建意图持久化，环境准备后自动启动 Agent。相同内容和请求 ID 可恢复失败步骤，不会重复创建已保存的环境或 Agent。
 
-命名配置包含 name、config。历史 promptTemplate 字段仍可读写，但已废弃，不再参与新 Agent 的默认指令；请在创建 Agent 时传入 prompt，省略则使用 Nexus 默认任务指令。PATCH 中的 config 是完整配置替换；未提供 config 时保留原配置。提供 expectedUpdatedAt 可拒绝并发覆盖。档案创建 requestId 使用 24 小时业务幂等记录，Agent、消息、报告与组合创建的幂等记录随服务端数据保留。删除仍被活动节点引用的档案会被拒绝。
+命名配置包含 name、config。历史 promptTemplate 字段仍可读写，但已废弃，不再参与新 Agent 的默认指令；请在创建 Agent 时传入 prompt，省略则使用 Axis 默认任务指令。PATCH 中的 config 是完整配置替换；未提供 config 时保留原配置。提供 expectedUpdatedAt 可拒绝并发覆盖。档案创建 requestId 使用 24 小时业务幂等记录，Agent、消息、报告与组合创建的幂等记录随服务端数据保留。删除仍被活动节点引用的档案会被拒绝。
 
 事件接口返回 `{events,nextCursor,hasMore}`，每页最多 200 条，使用返回的 nextCursor 继续。会话的工具调用、计划、报告及权限均以事件形式保存。服务重启或连接中断时，发送结果未知的消息不会自动重放。
 
-Workspace Agent 的专用执行凭据使用 `agentBearer`（`nxa_` 前缀）。凭据由环境变量或受限文件提供，按有效请求续期，连续七天不使用后过期。已经就绪的 tmux 会话跨 Nexus 重启保留凭据，恢复原 pane 复用有效凭据；停止、确认进程退出或身份变化时撤销。新建结构化 Agent 默认使用持久宿主，Nexus 断线／更新保留仍有效的执行凭据；显式 `persistentSession:false` 的旧式直连在断开后撤销并显式恢复。配置了凭据文件时每次请求前读取文件；遇到 401，重新读取并以相同请求 ID 重试一次，仍失败才请求恢复连接。仅允许以下绑定 Agent 的回调接口。
+Workspace Agent 的专用执行凭据使用 `agentBearer`（`nxa_` 前缀）。凭据由环境变量或受限文件提供，按有效请求续期，连续七天不使用后过期。已经就绪的 tmux 会话跨 Axis 重启保留凭据，恢复原 pane 复用有效凭据；停止、确认进程退出或身份变化时撤销。新建结构化 Agent 默认使用持久宿主，Axis 断线／更新保留仍有效的执行凭据；显式 `persistentSession:false` 的旧式直连在断开后撤销并显式恢复。配置了凭据文件时每次请求前读取文件；遇到 401，重新读取并以相同请求 ID 重试一次，仍失败才请求恢复连接。仅允许以下绑定 Agent 的回调接口。
 
 | 用途 | 接口 |
 | --- | --- |
@@ -232,7 +232,7 @@ Kubernetes 集群可在个人设置的 SSH 服务器下方管理。模板选择�
 
 ## 浏览器多账号登录
 
-这些接口在 Swagger 的「账号」分组，供 Nexus 登录界面使用；Agent 的 Bearer Token 不能授权账号切换。
+这些接口在 Swagger 的「账号」分组，供 Axis 登录界面使用；Agent 的 Bearer Token 不能授权账号切换。
 `cortex_session` 表示当前账号；`nexus_accounts` 是本浏览器保存登录的 HttpOnly 凭据，仅授权管理／切换已验证身份，不能直接访问任务。
 
 | 方法 | 路径 | 用途 |

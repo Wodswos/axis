@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
-import { isProject, priorityOf, resolveWorkspace, type NexusData, type Task } from '../../../packages/core/src/index';
-import type { NexusStore } from '../../../packages/crdt/src/store';
+import { isProject, priorityOf, resolveWorkspace, type AxisData, type Task } from '../../../packages/core/src/index';
+import type { AxisStore } from '../../../packages/crdt/src/store';
 
 export const taskUrl = (id: string) => `/tasks?focusTask=${encodeURIComponent(id)}`;
 export const taskSummary = (task: Task) => ({ id: task.id, title: task.title, kind: task.kind ?? 'todo', project: isProject(task), parentId: task.parentId, status: task.status, priority: priorityOf(task), startAt: task.startAt ?? null, dueAt: task.dueAt ?? null, url: taskUrl(task.id) });
@@ -12,7 +12,7 @@ export function taskPath(tasks: Task[] | Map<string, Task>, task: Task) {
   return path.map(taskSummary);
 }
 
-export function taskContext(data: NexusData, task: Task, offset: number, limit: number) {
+export function taskContext(data: AxisData, task: Task, offset: number, limit: number) {
   const children = data.tasks.filter(value => !value.deletedAt && value.parentId === task.id).sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));
   const workspace = resolveWorkspace(data, task.id);
   return { task, path: taskPath(data.tasks, task), children: { data: children.slice(offset, offset + limit).map(taskSummary), total: children.length, offset, limit },
@@ -22,7 +22,7 @@ export function taskContext(data: NexusData, task: Task, offset: number, limit: 
 }
 
 /** Called inside withStore's staged transaction: document, backlink and status commit together. */
-export function deliverTask(store: NexusStore, task: Task, title: string, notes: string, summary: string, status?: 'done' | 'archived') {
+export function deliverTask(store: AxisStore, task: Task, title: string, notes: string, summary: string, status?: 'done' | 'archived') {
   const document = store.createTask({ title, kind: 'node', project: false, parentId: task.id, status: 'todo', notes: `${notes}\n\n来源工单：[打开 TODO](${taskUrl(task.id)})` });
   const block = `交付记录：${summary}\n\n[交付文档](${taskUrl(document.id)})`;
   const updatedNotes = `${task.notes ?? ''}${task.notes ? '\n\n' : ''}${block}`;
@@ -38,7 +38,7 @@ function compact(value: unknown) {
 }
 
 /** Include cascades and no-ops, but never repeat large descriptions in a receipt. */
-export function changeReceipt(operation: string, before: NexusData, after: NexusData) {
+export function changeReceipt(operation: string, before: AxisData, after: AxisData) {
   const changes: object[] = [];
   const tasks = new Map(after.tasks.map(task => [task.id, task]));
   for (const resource of ['tasks', 'habits', 'habitLogs', 'reviews'] as const) {

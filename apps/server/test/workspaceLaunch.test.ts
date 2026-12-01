@@ -17,7 +17,7 @@ import { EMPTY_WORKSPACE, type CreateWorkspaceAgent, type WorkspaceConfig, type 
 const cleanups: (() => void)[] = [];
 afterEach(() => { while (cleanups.length) cleanups.pop()!(); });
 function fixture() {
-  const dir = mkdtempSync(join(tmpdir(), 'nexus-launch-')), db = new DB(dir), app = new Hono();
+  const dir = mkdtempSync(join(tmpdir(), 'axis-launch-')), db = new DB(dir), app = new Hono();
   const state = { environments: 0, agents: 0, failAgent: false, config: EMPTY_WORKSPACE, metadata: undefined as { name?: string; workspaceId?: string } | undefined, createError: null as Error | null };
   const environment = { id: 'environment', state: 'queued', taskId: 'task' } as WorkspaceEnvironment;
   const agent = { id: 'agent', state: 'queued', environmentId: 'environment' } as WorkspaceAgent;
@@ -42,17 +42,17 @@ function fixture() {
 const body = () => ({ requestId: 'new-workspace', config: { ...EMPTY_WORKSPACE, serverId: 'host', agentCommand: 'agent --acp' }, agent: { name: 'Developer', persistentSession:false,mode: 'acp', command: 'agent --acp' } });
 describe('combined durable Workspace creation', () => {
   it('accepts the actual UI product and round fields and persists them with the real Agent service',async()=>{
-    const dir=mkdtempSync(join(tmpdir(),'nexus-launch-round-')),db=new DB(dir),server=createServer(),sync=setupSync(server,db,()=>null),app=new Hono();
+    const dir=mkdtempSync(join(tmpdir(),'axis-launch-round-')),db=new DB(dir),server=createServer(),sync=setupSync(server,db,()=>null),app=new Hono();
     const userId=db.createUser('alice','hash','salt',true).id,taskId=sync.withStore(userId,true,store=>store.createTask({title:'新建环境与首轮任务'}).id);
     const environment:WorkspaceEnvironment={id:'environment',taskId,config:{...EMPTY_WORKSPACE,serverId:'host'},connectionHost:'fixture',state:'queued',managed:true,resourceId:'',session:'session',directory:'/repo',createdAt:Date.now(),updatedAt:Date.now()};
     let environments=0;
     const workspaces={create(){environments++;return environment;},environment(){return environment;}} as unknown as WorkspaceService;
-    const descriptions=taskDescriptionService(db,()=>sync),agents=new AgentService(db,workspaces,()=>sync,{publicOrigin:'http://nexus.test',readTaskRevision:descriptions.read,updateTaskDescription:descriptions.update});
+    const descriptions=taskDescriptionService(db,()=>sync),agents=new AgentService(db,workspaces,()=>sync,{publicOrigin:'http://axis.test',readTaskRevision:descriptions.read,updateTaskDescription:descriptions.update});
     const access=setupExecutionAccess(app,db,()=>null),token=db.createApiToken(userId,'execution fixture','execute',1).token;
     const launch=setupWorkspaceLaunch(app,db,workspaces,agents,access,()=>{});
     cleanups.push(()=>{launch.close();agents.close();sync.close();server.close();db.close();rmSync(dir,{recursive:true,force:true});});
     const request={...body(),agent:{...body().agent,productId:'generic-acp',round:{kind:'design',objective:'比较可行方案',expectedOutcome:'已确认的设计',acceptanceCriteria:['解释取舍']}}};
-    const send=(value:unknown)=>app.request(`http://nexus.test/api/v1/tasks/${taskId}/workspace-launch`,{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${token}`},body:JSON.stringify(value)});
+    const send=(value:unknown)=>app.request(`http://axis.test/api/v1/tasks/${taskId}/workspace-launch`,{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${token}`},body:JSON.stringify(value)});
     expect((await send({...request,agent:{...request.agent,productId:'codex-terminal'}})).status).toBe(400);
     expect((await send({...request,agent:{...request.agent,round:{...request.agent.round,kind:'invented'}}})).status).toBe(400);
     expect(environments).toBe(0);

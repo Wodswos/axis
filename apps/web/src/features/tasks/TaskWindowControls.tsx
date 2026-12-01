@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router';
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
-import { Button, Dialog, DialogContent, SelectField } from '@nexus/ui';
-import { useNexusData } from '@nexus/crdt';
-import { addDays, calendarDaysBetween, dayKeyOf } from '@nexus/core';
+import { Button, Dialog, DialogContent, SelectField } from '@axis/ui';
+import { useAxisData } from '@axis/crdt';
+import { addDays, calendarDaysBetween, dayKeyOf } from '@axis/core';
 import {
   isCalendarMonth,
   isDatedWindow,
@@ -18,7 +18,7 @@ import { CalendarDateField, CalendarPicker } from '@/shared/CalendarPicker';
 export function useTaskWindow(temporal = false) {
   const [params, setParams] = useSearchParams();
   const location = useLocation();
-  const data = useNexusData();
+  const data = useAxisData();
   const { settings } = data;
   const [clock, setClock] = useState(0);
   useEffect(() => {

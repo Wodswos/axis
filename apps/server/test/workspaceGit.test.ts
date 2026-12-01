@@ -13,7 +13,7 @@ const cleanup: (() => void)[] = [];
 afterEach(() => { while (cleanup.length) cleanup.pop()!(); });
 const tmux = spawnSync('sh', ['-c', 'command -v tmux'], { encoding: 'utf8' }).stdout.trim();
 function fixture() {
-  const dir = mkdtempSync(join(tmpdir(), 'nexus-git-workspace-')), source = join(dir, 'source'), root = join(dir, 'instances');
+  const dir = mkdtempSync(join(tmpdir(), 'axis-git-workspace-')), source = join(dir, 'source'), root = join(dir, 'instances');
   mkdirSync(source); mkdirSync(join(dir, 'tmux'));
   const env = { ...process.env, TMUX_TMPDIR: join(dir, 'tmux'), GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' };
   const git = (path: string, ...args: string[]) => {
@@ -30,7 +30,7 @@ function fixture() {
     child.on('close', code => resolve({ code: code ?? -1, stdout, stderr })); child.stdin.end(input);
   });
   cleanup.push(() => { spawnSync('tmux', ['kill-server'], { env, stdio: 'ignore' }); rmSync(dir, { recursive: true, force: true }); });
-  const environment = (id = 'fixture'): WorkspaceEnvironment => { const value: WorkspaceEnvironment = { id, taskId: 'task', config: { ...config }, connectionHost: 'fixture', state: 'queued', managed: true, resourceId: '', session: `nexus-${id}`, directory: '', createdAt: 1, updatedAt: 1 }; initializeWorkspaceLayout(value); return value; };
+  const environment = (id = 'fixture'): WorkspaceEnvironment => { const value: WorkspaceEnvironment = { id, taskId: 'task', config: { ...config }, connectionHost: 'fixture', state: 'queued', managed: true, resourceId: '', session: `axis-${id}`, directory: '', createdAt: 1, updatedAt: 1 }; initializeWorkspaceLayout(value); return value; };
   return { dir, source, root, env, config, git, run, environment };
 }
 describe('Workspace Git layout', () => {
@@ -48,10 +48,10 @@ describe('Workspace Git layout', () => {
   });
   it.skipIf(!tmux)('resumes a stored legacy branch and protects new Agent directories during cleanup', async () => {
     const f = fixture(), environment = f.environment('legacy');
-    environment.branch = 'nexus/workspace-legacy';
+    environment.branch = 'axis/workspace-legacy';
     const result = await f.run('sh -s', bootstrapScript(environment)); expect(result.code, result.stderr).toBe(0);
     environment.directory = `${environment.workRoot}/repo`;
-    expect(f.git(environment.directory, 'branch', '--show-current')).toBe('nexus/workspace-legacy');
+    expect(f.git(environment.directory, 'branch', '--show-current')).toBe('axis/workspace-legacy');
     const tree = `${environment.workRoot}/nexus-agent/developer`;
     f.git(environment.directory, 'worktree', 'add', '-b', 'nexus-agent/developer', tree);
     writeFileSync(join(tree, 'note'), 'unfinished');
@@ -130,9 +130,9 @@ describe('Workspace Git layout', () => {
     expect(existsSync(partial.workRoot!)).toBe(false);
   });
   it('mounts the complete durable root into Docker so both repo and worktrees survive compute replacement', () => {
-    const f = fixture(), environment = f.environment(); environment.config.runtime = 'docker'; environment.config.image = 'node:24'; environment.resourceId = 'nexus-fixture'; environment.config.workRoot = '/workspace'; initializeWorkspaceLayout(environment);
+    const f = fixture(), environment = f.environment(); environment.config.runtime = 'docker'; environment.config.image = 'node:24'; environment.resourceId = 'axis-fixture'; environment.config.workRoot = '/workspace'; initializeWorkspaceLayout(environment);
     const command = createRuntimeCommand(environment, 'alice')!;
-    expect(command).toContain('type=volume,source=nexus-data-fixture,target=/workspace'); expect(environment.workRoot).toBe('/workspace/fixture');
+    expect(command).toContain('type=volume,source=axis-data-fixture,target=/workspace'); expect(environment.workRoot).toBe('/workspace/fixture');
     expect(command).not.toContain('--rm');
   });
 });

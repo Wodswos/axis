@@ -8,8 +8,8 @@ import {
   PopoverContent,
   PopoverTrigger,
   cn,
-} from '@nexus/ui';
-import { addDays, dateFromDayKey, dayKeyOf } from '@nexus/core';
+} from '@axis/ui';
+import { addDays, dateFromDayKey, dayKeyOf } from '@axis/core';
 import { CalendarPicker } from './CalendarPicker';
 
 const timeOf = (value: number) => {

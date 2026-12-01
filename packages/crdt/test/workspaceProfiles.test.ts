@@ -1,13 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import * as Y from 'yjs';
-import { EMPTY_WORKSPACE, resolveWorkspace, type WorkspaceProfile } from '@nexus/core';
-import { NexusStore } from '../src/store';
+import { EMPTY_WORKSPACE, resolveWorkspace, type WorkspaceProfile } from '@axis/core';
+import { AxisStore } from '../src/store';
 
 const profile = (id = 'shared'): WorkspaceProfile => ({ id, name: '开发环境', config: { ...EMPTY_WORKSPACE, serverId: 'host', directory: '/repo' }, promptTemplate: '处理 {{task_title}}', createdAt: 1, updatedAt: 1 });
 
 describe('reusable workspace profiles', () => {
   it('inherits template and instance independently, preserves overrides and restores inheritance across reload', () => {
-    const store = new NexusStore('alice'), restored = new NexusStore('alice');
+    const store = new AxisStore('alice'), restored = new AxisStore('alice');
     try {
       const parent = store.createTask({ title: 'Parent' }), child = store.createTask({ title: 'Child', parentId: parent.id }), leaf = store.createTask({ title: 'Leaf', parentId: child.id }), sibling = store.createTask({ title: 'Sibling', parentId: parent.id });
       store.saveWorkspaceProfile(profile('one')); store.saveWorkspaceProfile(profile('two'));
@@ -26,7 +26,7 @@ describe('reusable workspace profiles', () => {
     } finally { store.destroy(); restored.destroy(); }
   });
   it('inherits reusable config through text and TODO nodes, allows field overrides and disable boundaries', () => {
-    const store = new NexusStore('alice');
+    const store = new AxisStore('alice');
     try {
       const parent = store.createTask({ title: '项目' }), child = store.createTask({ title: '记录', parentId: parent.id }), leaf = store.createTask({ title: '执行', parentId: child.id });
       store.saveWorkspaceProfile(profile());
@@ -40,7 +40,7 @@ describe('reusable workspace profiles', () => {
     } finally { store.destroy(); }
   });
   it('preserves profiles across sync, JSON export/import and rejects stale updates or deleting referenced config', () => {
-    const a = new NexusStore('alice'), b = new NexusStore('alice'), restored = new NexusStore('alice');
+    const a = new AxisStore('alice'), b = new AxisStore('alice'), restored = new AxisStore('alice');
     try {
       const root = a.createTask({ title: 'Root' });
       a.saveWorkspaceProfile(profile());
@@ -58,7 +58,7 @@ describe('reusable workspace profiles', () => {
     } finally { a.destroy(); b.destroy(); restored.destroy(); }
   });
   it('validates an entire import before modifying data and rejects embedded credential fields', () => {
-    const store = new NexusStore('alice');
+    const store = new AxisStore('alice');
     try {
       expect(() => store.importJSON({ workspaceProfiles: [profile(), { ...profile('bad'), config: { ...EMPTY_WORKSPACE, token: 'secret' } }] })).toThrow();
       expect(store.getData().workspaceProfiles).toEqual([]);

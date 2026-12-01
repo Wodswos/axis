@@ -9,7 +9,7 @@ const cleanup: (() => void)[] = [];
 afterEach(() => { while (cleanup.length) cleanup.pop()!(); });
 describe('account and terminal security', () => {
   it('keeps identical profile ids and encrypted credentials scoped to their account', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'cortex-security-'));
+    const dir = mkdtempSync(join(tmpdir(), 'axis-security-'));
     const db = new DB(dir); cleanup.push(() => { db.close(); rmSync(dir, { recursive: true, force: true }); });
     const registry = new Connections(db, dir);
     db.saveServer({ id: 'host', user_id: 'a', name: 'A host', host: 'alice@host-a:2222', password_cipher: registry.encrypt('fixture-only-password') });
@@ -31,7 +31,7 @@ describe('account and terminal security', () => {
     expect(readFileSync(join(dir, 'credentials.key'))).toHaveLength(32);
   });
   it('consumes invitations atomically and cannot create a second bootstrap administrator', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'cortex-registration-'));
+    const dir = mkdtempSync(join(tmpdir(), 'axis-registration-'));
     const db = new DB(dir); cleanup.push(() => { db.close(); rmSync(dir, { recursive: true, force: true }); });
     const first = db.registerUser('first', 'hash', 'salt');
     expect(first.is_admin).toBe(1);
@@ -47,8 +47,8 @@ describe('account and terminal security', () => {
     expect(parseSshHost('user@host:65536')).toBeNull();
     expect(parseSshHost('user@[::1]:22')).toEqual({ target: 'user@::1', port: '22' });
     expect(shellQuote('$HOME')).toBe("'$HOME'");
-    expect(originAllowed({ host: 'nexus.example', origin: 'https://nexus.example' })).toBe(true);
-    expect(originAllowed({ host: 'nexus.example', origin: 'https://evil.example' })).toBe(false);
+    expect(originAllowed({ host: 'axis.example', origin: 'https://axis.example' })).toBe(true);
+    expect(originAllowed({ host: 'axis.example', origin: 'https://evil.example' })).toBe(false);
     const limiter = new RateLimit(2, 1000);
     expect(limiter.allow('a', 0)).toBe(true); expect(limiter.allow('a', 1)).toBe(true);
     expect(limiter.allow('a', 2)).toBe(false); expect(limiter.allow('a', 1000)).toBe(true);

@@ -15,7 +15,7 @@ import { WorkspaceService } from '../src/workspaces/service';
 const clean: (() => void)[] = [];
 afterEach(() => { clean.splice(0).reverse().forEach(fn => fn()); });
 function fixture() {
-  const root = mkdtempSync(join(tmpdir(), 'nexus-reliability-'));
+  const root = mkdtempSync(join(tmpdir(), 'axis-reliability-'));
   mkdirSync(join(root, 'sockets'), { mode: 0o700 });
   const env = { ...process.env, HOME: root, TMUX_TMPDIR: join(root, 'sockets'), TMUX: undefined };
   const run = (script: string) => spawnSync('sh', ['-s'], { input: script, encoding: 'utf8', env, timeout: 10000 });
@@ -30,14 +30,14 @@ it('shares simultaneous host identity checks while retaining account isolation',
   const gate = new Promise<void>(resolve => { release = resolve; });
   const config = { ...EMPTY_WORKSPACE, serverId: 'host' };
   const service = new WorkspaceService(db, { resolve: userId => ({ userId, host: 'fixture', password: '', sshDir: root }) }, () => ({ config, title: 'Task' }), async () => {
-    calls++; await gate; return { code: 0, stdout: 'NEXUS_UID=1000\nNEXUS_MACHINE=fixture-machine\n', stderr: '' };
+    calls++; await gate; return { code: 0, stdout: 'AXIS_UID=1000\nAXIS_MACHINE=fixture-machine\n', stderr: '' };
   });
   service.close(); clean.push(() => db.close());
   const env = { config, connectionHost: 'fixture' } as WorkspaceEnvironment;
   const burst = Array.from({ length: 8 }, () => service.ensureExecutionIdentity('alice', env));
   expect(calls).toBe(1); release(); await Promise.all(burst);
   await service.ensureExecutionIdentity('alice', env); expect(calls).toBe(1);
-  await expect(service.ensureExecutionIdentity('bob', env)).rejects.toThrow('另一个 Nexus 账号');
+  await expect(service.ensureExecutionIdentity('bob', env)).rejects.toThrow('另一个 Axis 账号');
   expect(calls).toBe(2);
 });
 

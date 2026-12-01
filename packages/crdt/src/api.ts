@@ -1,4 +1,4 @@
-import type { ServerConfig, WorkspaceConfig, WorkspaceEnvironment, WorkspaceInstruction, WorkspacePane } from '@nexus/core';
+import type { ServerConfig, WorkspaceConfig, WorkspaceEnvironment, WorkspaceInstruction, WorkspacePane } from '@axis/core';
 import { apiUrl } from './endpoint';
 
 let expectedUserId: string | null = null;

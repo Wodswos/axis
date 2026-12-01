@@ -1,5 +1,5 @@
 import type React from 'react';
-import { safeTaskHref } from '@nexus/core';
+import { safeTaskHref } from '@axis/core';
 
 const markdownLink = (label: string, href: string) => `[${label.replace(/[\\\[\]]/g, '\\$&')}](<${href.replaceAll('<', '%3C').replaceAll('>', '%3E')}>)`;
 export function titleClipboardText(clipboard: Pick<DataTransfer, 'getData'>, selected = ''): string | undefined {

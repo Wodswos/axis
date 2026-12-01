@@ -1,5 +1,5 @@
 {
-  "name": "nexus",
+  "name": "axis",
   "private": true,
   "packageManager": "pnpm@10.12.1",
   "engines": {
@@ -12,15 +12,15 @@
     ]
   },
   "scripts": {
-    "dev": "pnpm --filter @nexus/web dev",
-    "dev:server": "pnpm --filter @nexus/server dev",
-    "build": "pnpm --filter @nexus/web build && pnpm --filter @nexus/server build && node scripts/check-js.mjs",
+    "dev": "pnpm --filter @axis/web dev",
+    "dev:server": "pnpm --filter @axis/server dev",
+    "build": "pnpm --filter @axis/web build && pnpm --filter @axis/server build && node scripts/check-js.mjs",
     "typecheck": "pnpm -r --if-present typecheck && node scripts/check-js.mjs",
     "test": "pnpm -r --if-present test",
-    "e2e": "pnpm --filter @nexus/e2e e2e",
-    "docker:build": "docker build -t nexus .",
-    "docker:run": "docker run -d --name cortex -p 30090:30090 -v $(pwd)/data:/app/data nexus",
-    "build:desktop": "pnpm --filter @nexus/desktop build",
+    "e2e": "pnpm --filter @axis/e2e e2e",
+    "docker:build": "docker build -t axis:latest .",
+    "docker:run": "docker run -d --name axis -p 30090:30090 -v $(pwd)/data:/app/data axis",
+    "build:desktop": "pnpm --filter @axis/desktop build",
     "lint:ui": "node scripts/check-ui.mjs",
     "release:native": "node scripts/native-release.mjs"
   }

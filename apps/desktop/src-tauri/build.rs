@@ -1,5 +1,6 @@
 fn main() {
-    println!("cargo:rerun-if-env-changed=NEXUS_DESKTOP_API_ORIGIN");
-    println!("cargo:rerun-if-env-changed=CORTEX_DESKTOP_API_ORIGIN");
+    for name in ["AXIS_DESKTOP_API_ORIGIN", "NEXUS_DESKTOP_API_ORIGIN", "CORTEX_DESKTOP_API_ORIGIN"] {
+        println!("cargo:rerun-if-env-changed={name}");
+    }
     tauri_build::build()
 }

@@ -10,9 +10,9 @@ import {
   Plus,
   Terminal,
 } from "lucide-react";
-import { Button } from "@nexus/ui";
-import { type WorkspaceConfig, type WorkspaceEnvironment } from "@nexus/core";
-import { currentStore, useNexus } from "@nexus/crdt";
+import { Button } from "@axis/ui";
+import { type WorkspaceConfig, type WorkspaceEnvironment } from "@axis/core";
+import { currentStore, useAxis } from "@axis/crdt";
 import { useAuth } from "@/app/auth";
 import {
   agentWorkspaceApi,
@@ -81,7 +81,7 @@ export function AgentConversation({
   onCreated?: (agent: WorkspaceAgentView) => void;
   onAgentsCount?: (count: number) => void;
 }) {
-  const store = useNexus(),
+  const store = useAxis(),
     { user } = useAuth();
   const navigate = useNavigate(),
     location = useLocation();

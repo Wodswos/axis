@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { EMPTY_DATA, type Task, type NexusData } from '@nexus/core';
+import { EMPTY_DATA, type Task, type AxisData } from '@axis/core';
 import { taskCurrentViewHref, taskPath, taskSavedViewHref, taskViewHref } from '../src/features/tasks/taskNavigation';
 import { isScheduledOnlyWorkspace } from '../src/features/tasks/taskWindow';
 import { selectWorkspaceTasks, workspaceCanvasWindow } from '../src/features/tasks/taskFilters';
 
 const task = (id: string, patch: Partial<Task> = {}): Task => ({ id, title: id, status: 'todo', parentId: null, ownerId: 'u', order: 0, tags: [], important: false, urgent: false, createdAt: 1, updatedAt: 1, ...patch });
-const data = (tasks: Task[]): NexusData => ({ ...EMPTY_DATA, tasks, settings: { ...EMPTY_DATA.settings } });
-const params = (href: string | null) => new URL(href!, 'https://nexus.test').searchParams;
+const data = (tasks: Task[]): AxisData => ({ ...EMPTY_DATA, tasks, settings: { ...EMPTY_DATA.settings } });
+const params = (href: string | null) => new URL(href!, 'https://axis.test').searchParams;
 
 describe('task navigation', () => {
   it('locates a nested task within its real project, with no inherited time or priority filters', () => {

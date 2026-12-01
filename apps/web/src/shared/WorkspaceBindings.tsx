@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from "react";
-import { Button, SelectField } from "@nexus/ui";
-import { useNexus, currentStore } from "@nexus/crdt";
+import { Button, SelectField } from "@axis/ui";
+import { useAxis, currentStore } from "@axis/crdt";
 import { agentWorkspaceApi } from "./agentWorkspaceApi";
-import type { NodeWorkspaceBinding, WorkspaceEnvironment } from "@nexus/core";
+import type { NodeWorkspaceBinding, WorkspaceEnvironment } from "@axis/core";
 export function WorkspaceBindings({
   taskId,
   onChange,
@@ -10,7 +10,7 @@ export function WorkspaceBindings({
   taskId: string;
   onChange?: () => void;
 }) {
-  const store = useNexus();
+  const store = useAxis();
   const [bindings, setBindings] = useState<
       (NodeWorkspaceBinding & {
         inherited: boolean;

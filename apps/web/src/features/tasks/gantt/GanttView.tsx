@@ -3,12 +3,12 @@ import { TaskAgentBadge } from '@/shared/TaskAgentBadge';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { CalendarClock, ChevronRight, Minus, Plus, Folder, FileText } from 'lucide-react';
-import { cn } from '@nexus/ui';
+import { cn } from '@axis/ui';
 import {
   Task, activeTasks, buildChildrenMap, taskRange, startOfDay, addDays, fmtHM, WEEKDAY_ZH, weekdayOf, calendarDaysBetween, calendarPosition, timeAtCalendarPosition,
   taskViewStatus, TaskViewStatus, priorityOf, prioritySortedChildren, compareTaskPriority, isStructural, isProject, fullyDoneIds,
-} from '@nexus/core';
-import { useNexus } from '@nexus/crdt';
+} from '@axis/core';
+import { useAxis } from '@axis/crdt';
 import { useTaskViewData } from '../useTaskViewData';
 import { useTaskDomFocus } from '../useTaskDomFocus';
 import { focusedTaskPath } from '../taskNavigation';
@@ -94,7 +94,7 @@ function fmtDeltaMin(min: number): string {
 
 export function GanttView() {
   const data = useTaskViewData();
-  const store = useNexus();
+  const store = useAxis();
   const ui = useUI();
   const collapsed = useUI((s) => s.collapsed);
   const [params] = useSearchParams();

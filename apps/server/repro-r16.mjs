@@ -50,7 +50,7 @@ await nav(`${APP}/tasks`);
 await evalJS(`(async () => {
   if (navigator.serviceWorker) for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
   if (window.caches) for (const k of await caches.keys()) await caches.delete(k);
-  await indexedDB.databases().then(dbs => Promise.all(dbs.filter(d => d.name && d.name.startsWith('cortex:')).map(d => new Promise(r => { const q = indexedDB.deleteDatabase(d.name); q.onsuccess = q.onerror = q.onblocked = r; }))));
+  await indexedDB.databases().then(dbs => Promise.all(dbs.filter(d => d.name && d.name.startsWith('axis:')).map(d => new Promise(r => { const q = indexedDB.deleteDatabase(d.name); q.onsuccess = q.onerror = q.onblocked = r; }))));
   return 1;
 })()`);
 await nav(`${APP}/tasks?view=list`);
@@ -152,7 +152,7 @@ const snap = () => evalJS(`(() => {
 })()`);
 
 const s0 = await snap();
-const eid = (from, to) => `${from === 'VR' ? '__cortex_all__' : s0.ids[from]}->${s0.ids[to]}`;
+const eid = (from, to) => `${from === 'VR' ? '__axis_all__' : s0.ids[from]}->${s0.ids[to]}`;
 const edgeOf = (s, id) => s.all.find((e) => e.id === id);
 
 // ---------- ① 结构节点穿线存在且几何正确 ----------

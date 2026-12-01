@@ -22,7 +22,7 @@ export interface AgentTransportOptions {
 }
 
 /** The first line travels on stdin, so scoped credentials never enter process argv or exec URLs. */
-export const BOOTSTRAP_READER = 'IFS= read -r nexus_launch || exit 1; eval "$(printf \'%s\' "$nexus_launch" | base64 -d)"';
+export const BOOTSTRAP_READER = 'IFS= read -r axis_launch || exit 1; eval "$(printf \'%s\' "$axis_launch" | base64 -d)"';
 export function agentLaunchLine(command: string, options: AgentTransportOptions = {}, environmentFile?: string): string {
   return Buffer.from(agentLaunchScript(command, options, environmentFile)).toString('base64') + '\n';
 }
@@ -49,7 +49,7 @@ export function openSshTransport(connection: SshConnection, command: string, sig
   const env: NodeJS.ProcessEnv = { PATH: process.env.PATH, LANG: 'C.UTF-8' };
   let secretPath = '';
   if (connection.password) {
-    secretPath = join(tmpdir(), `nexus-agent-askpass-${randomBytes(16).toString('hex')}`);
+    secretPath = join(tmpdir(), `axis-agent-askpass-${randomBytes(16).toString('hex')}`);
     writeFileSync(secretPath, `#!/bin/sh\nprintf '%s\\n' ${shellQuote(connection.password)}\n`, { mode: 0o700, flag: 'wx' });
     Object.assign(env, { SSH_ASKPASS: secretPath, SSH_ASKPASS_REQUIRE: 'force', DISPLAY: ':none' });
   }

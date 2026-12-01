@@ -23,7 +23,7 @@ async function start() {
   child.stderr!.on('data', bytes => { diagnostic += bytes; });
   await new Promise<void>((resolve, reject) => {
     const timeout = setTimeout(() => reject(new Error(diagnostic)), 10000);
-    child.stdout!.on('data', bytes => { const match = /Nexus server on :(\d+)/.exec(String(bytes)); if (match) { base = `http://127.0.0.1:${match[1]}`; clearTimeout(timeout); resolve(); } });
+    child.stdout!.on('data', bytes => { const match = /Axis server on :(\d+)/.exec(String(bytes)); if (match) { base = `http://127.0.0.1:${match[1]}`; clearTimeout(timeout); resolve(); } });
     child.once('exit', () => { clearTimeout(timeout); reject(new Error(diagnostic)); });
   });
 }
@@ -54,7 +54,7 @@ async function device(name: 'tasks' | 'root') {
   return { ws, doc };
 }
 beforeAll(async () => {
-  dir = mkdtempSync(join(tmpdir(), 'cortex-rest-')); await start();
+  dir = mkdtempSync(join(tmpdir(), 'axis-rest-')); await start();
   const first = await request('/api/auth/register', 'POST', { username: 'api_alice', password: 'fixture-password' }, '');
   cookie = first.headers.get('set-cookie')!.split(';')[0]!; userId = (await first.json() as { id: string }).id;
   const invite = await request('/api/invites', 'POST', {}, '', { Cookie: cookie }).then(response => response.json()) as { code: string };
@@ -199,7 +199,7 @@ it('keeps execution workspace routes behind account-scoped browser sessions', as
   expect((await browser()).status).toBe(404);
 });
 it('publishes the canonical Agent guide anonymously and keeps documentation links discoverable', async () => {
-  const source = readFileSync(new URL('../../../docs/skills/nexus-api/SKILL.md', import.meta.url), 'utf8');
+  const source = readFileSync(new URL('../../../docs/skills/axis-api/SKILL.md', import.meta.url), 'utf8');
   for (const path of ['/api/guide.md', '/api/skill.md']) {
     const response = await request(path, 'GET', undefined, '');
     expect(response.status).toBe(200);
@@ -215,7 +215,7 @@ it('publishes the canonical Agent guide anonymously and keeps documentation link
   for (const name of ['tasks', 'execution', 'bound-agent', 'feedback', 'habits-reviews']) {
     const response = await request(`/api/references/${name}.md`, 'GET', undefined, '');
     expect(response.status).toBe(200);
-    expect(await response.text()).toBe(readFileSync(new URL(`../../../docs/skills/nexus-api/references/${name}.md`, import.meta.url), 'utf8'));
+    expect(await response.text()).toBe(readFileSync(new URL(`../../../docs/skills/axis-api/references/${name}.md`, import.meta.url), 'utf8'));
   }
   const html = await request('/api/docs', 'GET', undefined, '').then(response => response.text());
   expect(html).toContain('href="/api/guide.md"');

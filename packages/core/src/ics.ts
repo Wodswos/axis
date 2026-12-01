@@ -53,11 +53,11 @@ function icsDate(d: Date): string {
   );
 }
 
-export function generateICS(events: ICalEvent[], calName = 'Nexus'): string {
+export function generateICS(events: ICalEvent[], calName = 'Axis'): string {
   const lines: string[] = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Nexus//Nexus Calendar//CN',
+    'PRODID:-//Axis//Axis Calendar//CN',
     'CALSCALE:GREGORIAN',
     `X-WR-CALNAME:${esc(calName)}`,
   ];

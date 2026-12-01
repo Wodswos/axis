@@ -1,5 +1,5 @@
 import React from "react";
-import type { AgentSuggestion, ConversationItem } from "@nexus/core";
+import type { AgentSuggestion, ConversationItem } from "@axis/core";
 
 export function AgentSuggestions({
   items,

@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { agentProxyEnvironment, parseAgentProxy } from "../src/agentProxy";
 
-it("bypasses local and Nexus callback addresses and keeps proxy removal distinct from updates", () => {
+it("bypasses local and Axis callback addresses and keeps proxy removal distinct from updates", () => {
   expect(parseAgentProxy(undefined)).toBeUndefined();
   expect(parseAgentProxy(null)).toBeNull();
   expect(agentProxyEnvironment(null)).toEqual({});
@@ -13,9 +13,9 @@ it("bypasses local and Nexus callback addresses and keeps proxy removal distinct
     url: "http://127.0.0.1:7890",
     noProxy: "internal.invalid,127.0.0.1",
   });
-  const env = agentProxyEnvironment(proxy, "http://nexus.internal:30090");
+  const env = agentProxyEnvironment(proxy, "http://axis.internal:30090");
   expect(env.NO_PROXY).toBe(
-    "localhost,127.0.0.1,::1,internal.invalid,nexus.internal",
+    "localhost,127.0.0.1,::1,internal.invalid,axis.internal",
   );
   expect(env.no_proxy).toBe(env.NO_PROXY);
   expect(() =>

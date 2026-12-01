@@ -1,4 +1,4 @@
-import type { NexusData } from './types';
+import type { AxisData } from './types';
 import { reviewId, validReviewPeriod } from './reviews';
 import { MIND_APPEARANCE_FIELDS, validateMindAppearance } from './mindAppearance';
 import { validateSavedViews } from './savedViews';
@@ -21,7 +21,7 @@ const stringsOnly = (value: unknown): value is string[] => Array.isArray(value) 
 function check(condition: boolean, field: string): asserts condition { if (!condition) throw new Error(`数据格式错误: ${field}`); }
 
 /** Validate the complete input before mutating any document. Supports older optional fields. */
-export function validateNexusData(value: unknown): Partial<NexusData> {
+export function validateAxisData(value: unknown): Partial<AxisData> {
   check(record(value), 'data');
   check(collections.some((key) => key in value) || 'settings' in value || 'workspaces' in value || 'workspaceProfiles' in value, '缺少数据集合');
   if (value.workspaceProfiles !== undefined) {
@@ -118,5 +118,5 @@ export function validateNexusData(value: unknown): Partial<NexusData> {
       if ('autoStartBreak' in settings.pomodoro) check(typeof settings.pomodoro.autoStartBreak === 'boolean', 'settings.pomodoro.autoStartBreak');
     }
   }
-  return value as Partial<NexusData>;
+  return value as Partial<AxisData>;
 }

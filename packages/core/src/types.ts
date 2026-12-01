@@ -238,7 +238,7 @@ export const DEFAULT_SETTINGS: Settings = {
   reviewWeeklyTime: '20:00',
 };
 
-export interface NexusData {
+export interface AxisData {
   tasks: Task[];
   events: ScheduleEvent[];
   links: TaskLink[];
@@ -252,7 +252,7 @@ export interface NexusData {
   settings: Settings;
 }
 
-export const EMPTY_DATA: NexusData = {
+export const EMPTY_DATA: AxisData = {
   tasks: [],
   events: [],
   links: [],
@@ -267,10 +267,10 @@ export const EMPTY_DATA: NexusData = {
 };
 
 /** 全量导出快照(备份/导入) */
-export interface NexusSnapshot {
+export interface AxisSnapshot {
   format: 'cortex.export';
   version: 2;
   exportedAt: number;
-  data: NexusData;
+  data: AxisData;
   docs: Record<string, string>;
 }

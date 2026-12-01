@@ -92,7 +92,7 @@ test('empty existing-Workspace tab cannot accidentally launch a new Workspace', 
 test('new Workspace preview resolves a complete path and submission keeps the preview identity', async ({ page, context }) => {
   await account(context);
   expect((await context.request.put('/api/servers/agent-host', { data: { name: 'Fixture host', host: 'fixture@host.invalid' } })).ok()).toBe(true);
-  const settings = { ...config, runtime: 'docker', image: 'node:24', workRoot: '/srv/nexus', repository: 'https://github.com/example/project.git' };
+  const settings = { ...config, runtime: 'docker', image: 'node:24', workRoot: '/srv/axis', repository: 'https://github.com/example/project.git' };
   await page.goto('/settings');
   await page.locator('input[type=file]').setInputFiles({ name: 'preview.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ tasks, workspaces: [{ id: 'agent-project', mode: 'override', ...settings }] })) });
   await expect(page.getByText(/已合并备份/)).toBeVisible();
@@ -105,7 +105,7 @@ test('new Workspace preview resolves a complete path and submission keeps the pr
   const response = await previewResponse;
   expect(response.ok()).toBe(true);
   const preview = (await response.json()).data, previewRequest = response.request().postDataJSON();
-  expect(preview.directory).toBe(`/srv/nexus/${preview.environmentId}/nexus-agent/edited-task-123`);
+  expect(preview.directory).toBe(`/srv/axis/${preview.environmentId}/nexus-agent/edited-task-123`);
   await expect(create.getByRole('group', { name: 'Agent 工作目录配置' })).toContainText(`路径：${preview.directory}`);
   expect((await (await context.request.get('/api/workspace-environments')).json()).data).toHaveLength(0);
   let submitted: any;

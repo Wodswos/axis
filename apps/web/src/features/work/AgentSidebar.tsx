@@ -1,4 +1,4 @@
-import { SelectField } from "@nexus/ui";
+import { SelectField } from "@axis/ui";
 import React, { useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "react-router";
 import {
@@ -8,7 +8,7 @@ import {
   Search,
   Settings2,
 } from "lucide-react";
-import { useNexus, useNexusData, currentStore } from "@nexus/crdt";
+import { useAxis, useAxisData, currentStore } from "@axis/crdt";
 import {
   agentWorkspaceApi,
   type WorkspaceAgentView,
@@ -22,8 +22,8 @@ const groupNames = {
   recent: "最近",
 };
 export function AgentSidebar() {
-  const store = useNexus(),
-    data = useNexusData(),
+  const store = useAxis(),
+    data = useAxisData(),
     location = useLocation();
   const [agents, setAgents] = useState<WorkspaceAgentView[]>([]),
     [project, setProject] = useState(""),

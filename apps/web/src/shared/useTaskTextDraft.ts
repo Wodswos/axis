@@ -1,10 +1,10 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
-import type { Task } from '@nexus/core';
-import { useNexus } from '@nexus/crdt';
+import type { Task } from '@axis/core';
+import { useAxis } from '@axis/crdt';
 
 type TextField = 'title' | 'notes';
 type Draft = Partial<Record<TextField, string>>;
-const COMMIT_EVENT = 'cortex:commit-task-text';
+const COMMIT_EVENT = 'axis:commit-task-text';
 
 /** Menus may navigate while an inspector still owns unblurred text. */
 export async function commitTaskTextDrafts(): Promise<void> {
@@ -15,7 +15,7 @@ export async function commitTaskTextDrafts(): Promise<void> {
 
 /** Only dirty fields are written; closing a panel cannot discard its text draft. */
 export function useTaskTextDraft(task: Task | null) {
-  const store = useNexus();
+  const store = useAxis();
   const pending = useRef(new Map<string, Draft>());
   const timer = useRef<ReturnType<typeof setTimeout>>();
   const composing = useRef(false);

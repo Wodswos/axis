@@ -1,9 +1,9 @@
-import type { NexusData } from './types';
+import type { AxisData } from './types';
 import type { WorkspaceEnvironment } from './executionWorkspace';
 import type { WorkspaceProfile } from './workspaceProfiles';
 
 /** Creation choices follow the task ancestry, nearest first, without changing bindings. */
-export function workspaceChoices(data: Pick<NexusData, 'tasks' | 'workspaces'>, taskId: string, profiles: readonly WorkspaceProfile[], environments: readonly WorkspaceEnvironment[]) {
+export function workspaceChoices(data: Pick<AxisData, 'tasks' | 'workspaces'>, taskId: string, profiles: readonly WorkspaceProfile[], environments: readonly WorkspaceEnvironment[]) {
   const byId = new Map(data.tasks.filter(task => !task.deletedAt && task.status !== 'archived').map(task => [task.id, task]));
   const path: string[] = [];
   let current = byId.get(taskId);

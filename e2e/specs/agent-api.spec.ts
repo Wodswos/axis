@@ -40,7 +40,7 @@ test('settings creates revocable tokens, Agent writes reach the live page, and S
   await page.screenshot({ path: testInfo.outputPath('delivery-document.png'), animations: 'disabled' });
   const docs = await context.newPage();
   await docs.goto('/api/docs');
-  await expect(docs.getByRole('heading', { name: /Nexus Agent API/ })).toBeVisible();
+  await expect(docs.getByRole('heading', { name: /Axis Agent API/ })).toBeVisible();
   await expect(docs.getByRole('navigation', { name: 'API 文档导航', exact: true }).getByRole('link', { name: 'Agent 使用指南', exact: true })).toHaveAttribute('href', '/api/guide.md');
   await expect(docs.getByText(/Unable to render this definition|Failed to load API definition/)).toHaveCount(0);
   await docs.getByRole('button', { name: /^Authorize/ }).click();
@@ -65,7 +65,7 @@ test('settings creates revocable tokens, Agent writes reach the live page, and S
 test('one public guide URL exposes the canonical Skill and same-origin OpenAPI without a session', async ({ page, request, baseURL }, testInfo) => {
   const guideURL = new URL('/api/guide.md', baseURL).href;
   const guide = await request.get(guideURL);
-  const source = readFileSync(resolve(testInfo.config.rootDir, '../../docs/skills/nexus-api/SKILL.md'), 'utf8');
+  const source = readFileSync(resolve(testInfo.config.rootDir, '../../docs/skills/axis-api/SKILL.md'), 'utf8');
   expect(guide.status()).toBe(200);
   expect(await guide.text()).toBe(source);
   const spec = await request.get(new URL('/api/openapi.json', guideURL).href).then(response => response.json());
@@ -76,7 +76,7 @@ test('one public guide URL exposes the canonical Skill and same-origin OpenAPI w
   const navigation = page.getByRole('navigation', { name: 'API 文档导航', exact: true });
   await navigation.getByRole('link', { name: 'Agent 使用指南', exact: true }).click();
   await expect(page).toHaveURL(guideURL);
-  await expect(page.locator('body')).toContainText('# Nexus API');
+  await expect(page.locator('body')).toContainText('# Axis API');
   await expect(page.locator('body')).toContainText('通过一个 URL 开始');
   await page.goto('/api/docs');
   const waiting = page.waitForEvent('download');

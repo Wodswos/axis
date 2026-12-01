@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_SETTINGS, EMPTY_DATA, type Review, type Task } from '../src/types';
 import { dueReviews, reviewFacts, reviewId, reviewMarkdown, reviewPeriod, validDayKey } from '../src/reviews';
-import { validateNexusData } from '../src/validation';
+import { validateAxisData } from '../src/validation';
 
 const task = (id: string, patch: Partial<Task> = {}): Task => ({
   id, title: id, parentId: null, status: 'todo', ownerId: 'u', order: 0, tags: [], important: false,
@@ -114,19 +114,19 @@ describe('review reminders and validation', () => {
     expect(dueReviews([], DEFAULT_SETTINGS, new Date(2027, 0, 1, 22).getTime())).toHaveLength(2);
   });
   it('rejects invalid periods, snapshots and reminder settings before import', () => {
-    expect(() => validateNexusData({ settings: { reviewDailyTime: '24:00' } })).toThrow();
-    expect(() => validateNexusData({ settings: { reviewWeeklyDay: 7 } })).toThrow();
-    expect(() => validateNexusData({ reviews: [{ id: 'daily_2026-02-30', kind: 'daily', periodStart: '2026-02-30', periodEnd: '2026-03-03' }] })).toThrow();
-    expect(() => validateNexusData({ tasks: [] })).not.toThrow();
+    expect(() => validateAxisData({ settings: { reviewDailyTime: '24:00' } })).toThrow();
+    expect(() => validateAxisData({ settings: { reviewWeeklyDay: 7 } })).toThrow();
+    expect(() => validateAxisData({ reviews: [{ id: 'daily_2026-02-30', kind: 'daily', periodStart: '2026-02-30', periodEnd: '2026-03-03' }] })).toThrow();
+    expect(() => validateAxisData({ tasks: [] })).not.toThrow();
   });
   it('accepts older backups and validates and exports the separate solution field', () => {
     const legacy = { id: 'daily_2026-10-25', kind: 'daily', periodStart: '2026-10-25', periodEnd: '2026-10-26', highlights: '', friction: 'Late feedback', nextSteps: '' };
-    expect(() => validateNexusData({ reviews: [legacy] })).not.toThrow();
-    expect(() => validateNexusData({ reviews: [{ ...legacy, resolution: null }] })).toThrow();
-    expect(() => validateNexusData({ reviews: [{ ...legacy, resolution: 7 }] })).toThrow();
-    expect(() => validateNexusData({ reviews: [{ ...legacy, resolution: 'x'.repeat(100001) }] })).toThrow();
+    expect(() => validateAxisData({ reviews: [legacy] })).not.toThrow();
+    expect(() => validateAxisData({ reviews: [{ ...legacy, resolution: null }] })).toThrow();
+    expect(() => validateAxisData({ reviews: [{ ...legacy, resolution: 7 }] })).toThrow();
+    expect(() => validateAxisData({ reviews: [{ ...legacy, resolution: 'x'.repeat(100001) }] })).toThrow();
     const review: Review = { ...legacy, kind: 'daily', plan: '', resolution: 'Review together before implementation', facts: null, completedAt: null, ownerId: 'u', createdAt: 1, updatedAt: 1 };
-    expect(() => validateNexusData({ reviews: [review] })).not.toThrow();
+    expect(() => validateAxisData({ reviews: [review] })).not.toThrow();
     const facts = { capturedAt: 1, completed: [], pending: [], focusMin: 0, projects: [] };
     expect(reviewMarkdown(review, facts)).toContain('## 阻碍与反思\nLate feedback\n\n### 如何解决？\nReview together before implementation\n\n## 下一步');
   });
@@ -136,10 +136,10 @@ describe('review reminders and validation', () => {
     const facts = { capturedAt: 1, completed: [{ id: 'done', title: 'Shipped', project: 'A' }],
       planned: [{ id: 'done', title: 'Shipped', project: 'A', done: true }, { id: 'todo', title: 'Gather feedback', project: 'A', done: false }],
       pending: [{ id: 'todo', title: 'Gather feedback', project: 'A' }], focusMin: 0, projects: [] };
-    expect(() => validateNexusData({ reviews: [{ ...review, facts }] })).not.toThrow();
-    for (const plan of [null, 3, 'x'.repeat(100001)]) expect(() => validateNexusData({ reviews: [{ ...review, plan }] })).toThrow();
-    expect(() => validateNexusData({ reviews: [{ ...review, facts: { ...facts, planned: 'invalid' } }] })).toThrow();
-    expect(() => validateNexusData({ reviews: [{ ...review, facts: { ...facts, planned: [{ ...facts.planned[0], done: 'yes' }] } }] })).toThrow();
+    expect(() => validateAxisData({ reviews: [{ ...review, facts }] })).not.toThrow();
+    for (const plan of [null, 3, 'x'.repeat(100001)]) expect(() => validateAxisData({ reviews: [{ ...review, plan }] })).toThrow();
+    expect(() => validateAxisData({ reviews: [{ ...review, facts: { ...facts, planned: 'invalid' } }] })).toThrow();
+    expect(() => validateAxisData({ reviews: [{ ...review, facts: { ...facts, planned: [{ ...facts.planned[0], done: 'yes' }] } }] })).toThrow();
     const markdown = reviewMarkdown(review, facts);
     expect(markdown).toContain('## 今天真正推进了什么？\n- [x] Shipped（A）');
     expect(markdown).toContain('## 今天需要推进什么？\n- [x] Shipped（A）\n- [ ] Gather feedback（A）');

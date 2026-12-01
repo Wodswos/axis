@@ -1,5 +1,5 @@
 import React, { forwardRef, memo } from 'react';
-import { parseTaskTitle, taskTitleText } from '@nexus/core';
+import { parseTaskTitle, taskTitleText } from '@axis/core';
 
 export const TaskTitle = memo(function TaskTitle({ title }: { title: string }) {
   return <>{parseTaskTitle(title || '未命名任务').map((part, index) => part.href

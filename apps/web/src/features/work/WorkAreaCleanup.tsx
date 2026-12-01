@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Button, Dialog, DialogContent } from "@nexus/ui";
+import { Button, Dialog, DialogContent } from "@axis/ui";
 import {
   agentWorkspaceApi,
   type WorkAreaCleanupPlan,

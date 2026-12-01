@@ -9,7 +9,7 @@ let dir: string;
 let db: DB;
 
 beforeAll(() => {
-  dir = mkdtempSync(join(tmpdir(), 'cortex-test-'));
+  dir = mkdtempSync(join(tmpdir(), 'axis-test-'));
   db = new DB(dir);
 });
 

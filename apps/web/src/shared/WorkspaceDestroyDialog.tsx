@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Button, Dialog, DialogContent } from '@nexus/ui';
-import { currentStore, useNexus } from '@nexus/crdt';
-import type { WorkspaceEnvironment } from '@nexus/core';
+import { Button, Dialog, DialogContent } from '@axis/ui';
+import { currentStore, useAxis } from '@axis/crdt';
+import type { WorkspaceEnvironment } from '@axis/core';
 import { agentWorkspaceApi } from './agentWorkspaceApi';
 
 const agentStates: Record<string, string> = { queued: '排队中', preparing: '准备中', starting: '启动中', idle: '等待指令', running: '进行中', waiting: '等待回复', failed: '失败', interrupted: '已中断', disconnected: '连接断开', stopped: '已结束' };
@@ -9,7 +9,7 @@ const agentStates: Record<string, string> = { queued: '排队中', preparing: '�
 export function WorkspaceDestroyDialog({ environment, dataOnly = false, onClose, onDone }: {
   environment: WorkspaceEnvironment; dataOnly?: boolean; onClose: () => void; onDone: (value: WorkspaceEnvironment) => void;
 }) {
-  const store = useNexus();
+  const store = useAxis();
   const [plan, setPlan] = useState<Awaited<ReturnType<typeof agentWorkspaceApi.cleanupPlan>>>();
   const [error, setError] = useState(''), [busy, setBusy] = useState(false);
   const [stopAgents, setStopAgents] = useState(false), [deleteData, setDeleteData] = useState(false);
@@ -37,7 +37,7 @@ export function WorkspaceDestroyDialog({ environment, dataOnly = false, onClose,
   return <Dialog open onOpenChange={open => { if (!open && !busy) onClose(); }}>
     <DialogContent title={title} className="z-[70] max-h-[76dvh] overflow-y-auto" overlayClassName="z-[60]" aria-describedby="workspace-cleanup-description" data-task-detail-portal>
       <p id="workspace-cleanup-description" className="text-sm leading-7">
-        {dataOnly ? '永久删除保留数据并清理剩余资源。对话和工作报告仍可查看。' : !environment.managed ? '解除 Nexus 中的关联。外部会话、容器和数据保持原样。' : ephemeral ? '销毁实例会同时删除临时存储数据，需要明确勾选确认。' : '销毁实例后保留持久化数据，也可以选择同时删除。对话和工作报告仍可查看。'}
+        {dataOnly ? '永久删除保留数据并清理剩余资源。对话和工作报告仍可查看。' : !environment.managed ? '解除 Axis 中的关联。外部会话、容器和数据保持原样。' : ephemeral ? '销毁实例会同时删除临时存储数据，需要明确勾选确认。' : '销毁实例后保留持久化数据，也可以选择同时删除。对话和工作报告仍可查看。'}
       </p>
       <section aria-label="清理影响范围" className="mt-3 space-y-2 rounded-[var(--radius-lg)] bg-[var(--bg-subtle)] p-3 text-xs">
         <p>关联 Task：{plan?.taskIds.length ?? '读取中…'}</p>

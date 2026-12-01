@@ -16,7 +16,7 @@ import { DB } from '../src/db';
 const cleanup: (() => void | Promise<void>)[] = [];
 afterEach(async () => { while (cleanup.length) await cleanup.pop()!(); });
 function temporary() {
-  const path = mkdtempSync(join(tmpdir(), 'nexus-kube-'));
+  const path = mkdtempSync(join(tmpdir(), 'axis-kube-'));
   cleanup.push(() => rmSync(path, { recursive: true, force: true }));
   return path;
 }
@@ -26,7 +26,7 @@ async function fixture() {
   if (result.status !== 0) throw new Error('openssl fixture failed');
   const ca = readFileSync(certPath, 'utf8'), token = 'fixture-kubernetes-token';
   const state = { uid: 'pod-uid-1', owner: 'alice', phase: 'Running', failExit: false, execCount: 0, created: false, session: 'dev', namespace: 'team', pvcs: new Map<string, any>(), requests: [] as { method: string; url: string; authorization: string; body: unknown }[] };
-  const pod = (name: string) => ({ metadata: { name, uid: state.uid, labels: { 'nexus.owner': state.owner, 'nexus.environment': name.replace(/^nexus-/, '') } }, spec: { containers: [{ name: 'workspace', image: 'node:24' }] }, status: { phase: state.phase, conditions: [{ type: 'Ready', status: 'True' }] } });
+  const pod = (name: string) => ({ metadata: { name, uid: state.uid, labels: { 'nexus.owner': state.owner, 'nexus.environment': name.replace(/^(?:axis|nexus)-/, '') } }, spec: { containers: [{ name: 'workspace', image: 'node:24' }] }, status: { phase: state.phase, conditions: [{ type: 'Ready', status: 'True' }] } });
   const server = createServer({ key: readFileSync(keyPath), cert: ca }, (req, res) => {
     const chunks: Buffer[] = [];
     req.on('data', (chunk: Buffer) => chunks.push(chunk));
@@ -45,7 +45,7 @@ async function fixture() {
       if (req.method === 'POST') { state.created = true; res.end(JSON.stringify(pod(body.metadata.name))); }
       else if (req.method === 'DELETE') { state.created = false; res.end('{}'); }
       else if (name === 'pods') res.end(JSON.stringify({ items: [pod('existing'), { ...pod('other'), metadata: { name: 'other', uid: 'other', labels: { 'nexus.owner': 'bob' } } }] }));
-      else if (name.startsWith('nexus-') && !state.created) { res.statusCode = 404; res.end('{}'); }
+      else if (/^(?:axis|nexus)-/.test(name) && !state.created) { res.statusCode = 404; res.end('{}'); }
       else res.end(JSON.stringify(pod(name)));
     });
   });
@@ -78,7 +78,7 @@ async function fixture() {
       if (bytes[0] === 0) input += bytes.subarray(1).toString('utf8');
       if (bytes[0] === 255 && bytes[1] === 0) {
         if (script.includes('list-panes')) respond(`%1\t$0\t@0\t42\t100\t0\t${state.session}\tmain\tsh\t/workspace\n`);
-        else if (script === 'sh -s') { state.session = /tmux new-session -d -s '([^']+)'/.exec(input)?.[1] ?? 'dev'; respond('NEXUS_DIRECTORY=/workspace\n'); }
+        else if (script === 'sh -s') { state.session = /tmux new-session -d -s '([^']+)'/.exec(input)?.[1] ?? 'dev'; respond('AXIS_DIRECTORY=/workspace\n'); }
         else if (state.failExit) respond('failed output', 7);
         else respond(`echo:${input}`);
       }
@@ -151,7 +151,7 @@ describe('direct Kubernetes API and Agent stdio', () => {
   });
   it('prepares and removes a managed Pod with exact owner/environment and UID delete preconditions', async () => {
     const f = await fixture();
-    const environment = { ...f.environment, resourceId: 'nexus-env', resourceUid: undefined };
+    const environment = { ...f.environment, resourceId: 'axis-env', resourceUid: undefined };
     const pod = await f.client.prepare(environment, 'alice');
     expect(pod.metadata.uid).toBe('pod-uid-1');
     expect(f.state.requests.find((request) => request.method === 'POST')?.body).toMatchObject({ metadata: { labels: { 'nexus.owner': 'alice', 'nexus.environment': 'env' } } });

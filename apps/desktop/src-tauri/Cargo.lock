@@ -536,7 +536,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "nexus"
+name = "axis"
 version = "0.1.0"
 dependencies = [
  "cookie",

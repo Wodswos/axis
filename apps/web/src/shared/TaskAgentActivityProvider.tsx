@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { currentStore, useNexus } from '@nexus/crdt';
+import { currentStore, useAxis } from '@axis/crdt';
 import { useAuth } from '@/app/auth';
 import { agentWorkspaceApi } from './agentWorkspaceApi';
 import { taskAgentActivity, type TaskAgentActivity } from './taskAgentActivity';
@@ -10,7 +10,7 @@ export const useTaskAgentActivities = () => useContext(Context);
 
 /** One account-scoped request for the entire view, regardless of task count. */
 export function TaskAgentActivityProvider({ children }: { children: React.ReactNode }) {
-  const store = useNexus();
+  const store = useAxis();
   const { user } = useAuth();
   const [snapshot, setSnapshot] = useState({ owner: '', activities: empty });
   useEffect(() => {

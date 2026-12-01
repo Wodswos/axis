@@ -7,7 +7,7 @@ pub fn run() {
         .manage(desktop_api)
         .invoke_handler(tauri::generate_handler![desktop_api::desktop_api_request])
         .plugin(
-            tauri::plugin::Builder::<_, ()>::new("cortex-desktop-api")
+            tauri::plugin::Builder::<_, ()>::new("axis-desktop-api")
                 .js_init_script(desktop_init)
                 .build(),
         )
@@ -18,7 +18,7 @@ pub fn run() {
             use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
             let win = app.get_webview_window("main").expect("main window");
-            // ⌥Space 呼出 Quick Capture:聚焦窗口并向页面发事件(web 侧监听 cortex:quick-capture)
+            // ⌥Space 呼出 Quick Capture:聚焦窗口并向页面发事件(web 侧监听 axis:quick-capture)
             let w = win.clone();
             app.global_shortcut().on_shortcut(
                 "Alt+Space",
@@ -26,15 +26,15 @@ pub fn run() {
                     if event.state() == ShortcutState::Pressed {
                         let _ = w.show();
                         let _ = w.set_focus();
-                        let _ = w.eval("window.dispatchEvent(new CustomEvent('cortex:quick-capture'))");
+                        let _ = w.eval("window.dispatchEvent(new CustomEvent('axis:quick-capture'))");
                     }
                 },
             )?;
 
             // 菜单栏 tooltip
-            win.set_title("Nexus").ok();
+            win.set_title("Axis").ok();
             Ok(())
         })
         .run(tauri::generate_context!())
-        .expect("error while running nexus");
+        .expect("error while running axis");
 }

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Box, Plus, Settings2 } from "lucide-react";
-import { Button } from "@nexus/ui";
-import { currentStore, useNexus } from "@nexus/crdt";
+import { Button } from "@axis/ui";
+import { currentStore, useAxis } from "@axis/crdt";
 import {
   agentWorkspaceApi,
   type WorkspaceProfileView,
@@ -11,7 +11,7 @@ import { Providers } from "./Providers";
 import { WorkspaceEnvironments } from "@/shared/WorkspaceEnvironments";
 
 export default function WorkspaceTemplatesPage() {
-  const store = useNexus();
+  const store = useAxis();
   const [profiles, setProfiles] = useState<WorkspaceProfileView[]>([]);
   const [editing, setEditing] = useState<WorkspaceProfileView | "new" | null>(
     null,

@@ -4,9 +4,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
-import { Button, Input } from '@nexus/ui';
-import { startOfDay, isProject, newOrder, type Priority } from '@nexus/core';
-import { useNexus, useNexusData } from '@nexus/crdt';
+import { Button, Input } from '@axis/ui';
+import { startOfDay, isProject, newOrder, type Priority } from '@axis/core';
+import { useAxis, useAxisData } from '@axis/crdt';
 import { isComposing } from '@/shared/ime';
 
 export type TaskDraftAnchor = { dueAt: number; x: number; y: number };
@@ -21,8 +21,8 @@ export function CalendarTaskDraft({
   onDismiss: () => void;
   onCreated: () => void;
 }) {
-  const store = useNexus();
-  const data = useNexusData();
+  const store = useAxis();
+  const data = useAxisData();
   const [params] = useSearchParams();
   const [title, setTitle] = useState('');
   const [date, setDate] = useState(() => {

@@ -1,4 +1,4 @@
-# Nexus 全栈镜像:静态 web + 同步服务,单进程 30090
+# Axis 全栈镜像:静态 web + 同步服务,单进程 30090
 FROM node:22-alpine AS build
 WORKDIR /app
 RUN corepack enable
@@ -6,10 +6,10 @@ COPY pnpm-workspace.yaml pnpm-lock.yaml package.json tsconfig.base.json ./
 COPY packages ./packages
 COPY apps/web ./apps/web
 COPY apps/server ./apps/server
-COPY docs/skills/nexus-api ./docs/skills/nexus-api
+COPY docs/skills/axis-api ./docs/skills/axis-api
 RUN pnpm install --frozen-lockfile
-RUN pnpm --filter @nexus/web build
-RUN pnpm --filter @nexus/server build
+RUN pnpm --filter @axis/web build
+RUN pnpm --filter @axis/server build
 
 FROM node:22-alpine
 WORKDIR /app

@@ -1,4 +1,4 @@
-# Nexus UI 专项改版手册（Refactor Playbook）
+# Axis UI 专项改版手册（Refactor Playbook）
 
 执行顺序：P0 → P1 → P2。长期约束与冲突裁决见 [UI 工程规范](UI_ENGINEERING_SPEC.md)。
 

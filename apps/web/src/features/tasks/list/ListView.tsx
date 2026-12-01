@@ -25,7 +25,7 @@ import {
 } from '@dnd-kit/core';
 import { getEventCoordinates } from '@dnd-kit/utilities';
 import { ChevronRight, Play, Plus, MoreHorizontal, Folder, FileText, GripVertical } from 'lucide-react';
-import { cn, EmptyState, Badge } from '@nexus/ui';
+import { cn, EmptyState, Badge } from '@axis/ui';
 import {
   Task,
   taskViewStatus,
@@ -46,8 +46,8 @@ import {
   descendantsOf,
   prioritySortedChildren,
   workProgress,
-} from '@nexus/core';
-import { useNexus, useNexusData } from '@nexus/crdt';
+} from '@axis/core';
+import { useAxis, useAxisData } from '@axis/crdt';
 import { useUI } from '@/state/ui';
 import { useTimer } from '@/focus/timer';
 import {
@@ -81,9 +81,9 @@ const previewBesidePointer: Modifier = ({ activatorEvent, activeNodeRect, overla
 };
 
 export function ListView() {
-  const data = useNexusData();
+  const data = useAxisData();
   const viewData = useTaskViewData({ window: true });
-  const store = useNexus();
+  const store = useAxis();
   const ui = useUI();
   const [now] = useState(() => new Date());
   const [activeDragId, setActiveDragId] = useState<string | null>(null);
@@ -690,8 +690,8 @@ function TaskRow({
   /** 本行已进入编辑态,父级可清掉 forceEdit 标记 */
   onConsumed: () => void;
 }) {
-  const data = useNexusData();
-  const store = useNexus();
+  const data = useAxisData();
+  const store = useAxis();
   const ui = useUI();
   const navigate = useNavigate();
   const timerStart = useTimer((s) => s.start);

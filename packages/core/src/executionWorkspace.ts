@@ -1,4 +1,4 @@
-import type { NexusData } from './types';
+import type { AxisData } from './types';
 import type { WorkspaceProfile } from './workspaceProfiles';
 
 export type WorkspaceRuntime = 'ssh' | 'docker' | 'kubernetes' | 'linux-user';
@@ -116,7 +116,7 @@ export function validateNodeWorkspace(
 }
 
 export function resolveWorkspace(
-  data: Pick<NexusData, 'tasks' | 'workspaces'> & { workspaceProfiles?: WorkspaceProfile[] },
+  data: Pick<AxisData, 'tasks' | 'workspaces'> & { workspaceProfiles?: WorkspaceProfile[] },
   taskId: string,
 ) {
   const tasks = new Map(data.tasks.map((task) => [task.id, task]));

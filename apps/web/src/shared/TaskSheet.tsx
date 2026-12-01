@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Sheet, SheetContent } from '@nexus/ui';
-import { useNexusData } from '@nexus/crdt';
+import { Sheet, SheetContent } from '@axis/ui';
+import { useAxisData } from '@axis/crdt';
 import { useUI } from '../state/ui';
 import { TaskInspector, type TaskInspectorHandle } from './TaskInspector';
 import { useTaskSheetPull } from './useTaskSheetPull';
@@ -11,7 +11,7 @@ export function TaskSheet() {
   const confirmingDeletion = useUI((state) => state.taskDeletion !== null);
   const terminalOpen = useUI((state) => state.tmuxView !== null);
   const selectTask = useUI((state) => state.selectTask);
-  const data = useNexusData();
+  const data = useAxisData();
   const task = data.tasks.find((task) => task.id === selectedId) ?? null;
   const inspector = useRef<TaskInspectorHandle>(null),
     sheet = useRef<HTMLDivElement | null>(null);

@@ -15,7 +15,7 @@ export async function choose(page: Page, scope: Page | Locator, label: string, o
 export async function account(context: BrowserContext) {
   await seedAccount(context);
 }
-export function environment() { return { id: 'env-1', taskId: 'agent-task', config: { ...config, agentCommand: '' }, connectionHost: 'fixture@host.invalid', state: 'ready', managed: true, resourceId: '', session: 'nexus-fixture', directory: '/work', createdAt: 1, updatedAt: 1 }; }
+export function environment() { return { id: 'env-1', taskId: 'agent-task', config: { ...config, agentCommand: '' }, connectionHost: 'fixture@host.invalid', state: 'ready', managed: true, resourceId: '', session: 'axis-fixture', directory: '/work', createdAt: 1, updatedAt: 1 }; }
 export async function environmentRoutes(page: Page, values: any[]) {
   await page.route('**/api/workspace-environments', (route) => route.fulfill({ json: { data: values } }));
   await page.route('**/api/workspace-profiles', (route) => route.fulfill({ json: { data: [] } }));

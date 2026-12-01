@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { Button } from "@nexus/ui";
+import { Button } from "@axis/ui";
 export function ChangePreview({ text }: { text: string }) {
   const [split, setSplit] = useState(false);
   const lines = useMemo(() => text.split("\n"), [text]);

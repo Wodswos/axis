@@ -119,11 +119,11 @@ test('mind-map Ctrl/Cmd+A selects only visible real nodes, preserves text editin
   await expect(selected(page)).toHaveCount(3); // focus dims context without removing it
   await expect(node(page, 'beta')).toBeVisible();
   await page.goto('/tasks?view=mindmap&mindFocus=all');
-  await expect(node(page, '__cortex_all__')).toBeVisible();
+  await expect(node(page, '__axis_all__')).toBeVisible();
   await canvas(page).focus();
   await page.keyboard.press('Control+a');
   await expect(selected(page)).toHaveCount(5);
-  await expect(node(page, '__cortex_all__')).not.toHaveClass(/selected/);
+  await expect(node(page, '__axis_all__')).not.toHaveClass(/selected/);
 });
 
 for (const scheme of ['light', 'dark'] as const) {

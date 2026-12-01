@@ -5,11 +5,11 @@ import {
   isProject,
   isStructural,
   savedViewHref,
-  type NexusData,
+  type AxisData,
   type Task,
   type TaskViewKey,
   type SavedTaskView,
-} from '@nexus/core';
+} from '@axis/core';
 import { readTaskWindow, taskMatchesWindow, windowEnd } from './taskWindow';
 
 export type TaskDestination = TaskViewKey;
@@ -31,7 +31,7 @@ export function taskPath(tasks: Task[], id: string): Task[] {
 }
 
 export function taskViewHref(
-  data: NexusData,
+  data: AxisData,
   id: string,
   view: TaskDestination,
   now = Date.now(),
@@ -61,7 +61,7 @@ export function taskViewHref(
 /** Preserve the destination's filters; a focus request reveals only this task.
  * Temporal destinations outside its day get a temporary URL range, never a preset edit. */
 function locateInWorkspace(
-  data: NexusData,
+  data: AxisData,
   id: string,
   params: URLSearchParams,
   now: number,
@@ -112,7 +112,7 @@ function locateInWorkspace(
 }
 
 export function taskSavedViewHref(
-  data: NexusData,
+  data: AxisData,
   id: string,
   saved: SavedTaskView,
   now = Date.now(),
@@ -120,7 +120,7 @@ export function taskSavedViewHref(
   return locateInWorkspace(data, id, new URLSearchParams(savedViewHref(saved).split('?')[1]), now);
 }
 
-export function taskCurrentViewHref(data: NexusData, id: string, now = Date.now()): string | null {
+export function taskCurrentViewHref(data: AxisData, id: string, now = Date.now()): string | null {
   return locateInWorkspace(data, id, new URLSearchParams({ view: 'gantt', scope: 'week' }), now);
 }
 

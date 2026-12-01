@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
-import { buildChildrenMap, dayKeyOf, isProject, needsPriorityReview, planTaskBatch } from '@nexus/core';
-import { NexusStore } from '../src/store';
+import { buildChildrenMap, dayKeyOf, isProject, needsPriorityReview, planTaskBatch } from '@axis/core';
+import { AxisStore } from '../src/store';
 
 const stamp = (day: string, time = '09:00') => new Date(`${day}T${time}:00`).getTime();
 
 describe('batch task settings', () => {
   it('creates and converts standalone text leaves while preserving existing project identities', () => {
-    const store = new NexusStore('u');
+    const store = new AxisStore('u');
     const leaf = store.createTask({ title: 'Recorded result', kind: 'node', notes: '42' });
     expect(leaf).toMatchObject({ kind: 'node', project: false, parentId: null, status: 'todo', notes: '42' });
     const single = store.createTask({ title: 'single', status: 'done', completedAt: 100, dueAt: 200 });
@@ -28,7 +28,7 @@ describe('batch task settings', () => {
   });
 
   it('converts tasks and groups atomically without changing projects, descendants or task data', () => {
-    const store = new NexusStore('u');
+    const store = new AxisStore('u');
     const project = store.createProject('Project');
     const a = store.createTask({ title: 'A', status: 'done', completedAt: 123, parentId: project.id, startAt: 1000, dueAt: 2000, priority: 'P1', notes: 'keep', tags: ['t'], mindFontSize: 20 });
     const child = store.createTask({ title: 'unselected', parentId: a.id });
@@ -54,7 +54,7 @@ describe('batch task settings', () => {
   });
 
   it('does not create undo records for unchanged types and rejects an invalid target before writing', () => {
-    const store = new NexusStore('u');
+    const store = new AxisStore('u');
     const a = store.createTask({ title: 'A', kind: 'todo' });
     const before = store.exportJSON();
     let updates = 0; store.onDocUpdate = () => updates++;
@@ -66,7 +66,7 @@ describe('batch task settings', () => {
   });
 
   it('deduplicates targets, excludes structure, changes no descendants and undoes as a single independent operation', () => {
-    const store = new NexusStore('u');
+    const store = new AxisStore('u');
     const project = store.createProject('Project');
     const parent = store.createTask({ title: 'parent', parentId: project.id, priority: 'P3' });
     const child = store.createTask({ title: 'unselected child', parentId: parent.id, priority: 'P2' });
@@ -89,7 +89,7 @@ describe('batch task settings', () => {
   });
 
   it('preserves per-task times, absent endpoints, completion and unrelated fields, and supports explicit shared time and clearing', () => {
-    const store = new NexusStore('u');
+    const store = new AxisStore('u');
     const a = store.createTask({ title: 'A', status: 'done', completedAt: 123, startAt: stamp('2026-11-01'), dueAt: stamp('2026-11-03', '18:30'), notes: 'keep' });
     const b = store.createTask({ title: 'B', dueAt: null });
     store.setTaskBatch([a.id, b.id], { dueAt: { action: 'set', date: '2026-11-06' } });
@@ -103,7 +103,7 @@ describe('batch task settings', () => {
   });
 
   it('validates all date ranges and input before writing anything, and avoids writes for unchanged values', () => {
-    const store = new NexusStore('u');
+    const store = new AxisStore('u');
     const a = store.createTask({ title: 'A', startAt: stamp('2026-11-01'), dueAt: stamp('2026-11-30'), priority: 'P1' });
     const b = store.createTask({ title: 'B conflict', startAt: stamp('2026-11-20'), dueAt: stamp('2026-11-30') });
     const before = store.exportJSON();
@@ -124,7 +124,7 @@ describe('batch task settings', () => {
   });
 
   it('shifts calendar days across month boundaries while retaining times and missing dates', () => {
-    const store = new NexusStore('u');
+    const store = new AxisStore('u');
     const a = store.createTask({ title: 'A', startAt: stamp('2026-12-31', '23:30'), dueAt: stamp('2027-01-02', '17:15') });
     const b = store.createTask({ title: 'B', dueAt: stamp('2026-12-31', '18:00') });
     const c = store.createTask({ title: 'unscheduled' });
@@ -138,7 +138,7 @@ describe('batch task settings', () => {
 
   it('uses calendar days over DST and rejects a nonexistent local time rather than silently moving it', () => {
     if (Intl.DateTimeFormat().resolvedOptions().timeZone !== 'America/New_York') return;
-    const store = new NexusStore('u');
+    const store = new AxisStore('u');
     const a = store.createTask({ title: 'DST', dueAt: stamp('2026-03-07', '12:00') });
     store.setTaskBatch([a.id], { shiftDays: 1 });
     const due = store.getData().tasks[0]!.dueAt!;
@@ -152,7 +152,7 @@ describe('batch task settings', () => {
   });
 
   it('detects conflicts before applying while merging unrelated remote changes, and undo preserves them', () => {
-    const local = new NexusStore('u'), remote = new NexusStore('u');
+    const local = new AxisStore('u'), remote = new AxisStore('u');
     const a = local.createTask({ title: 'A', priority: 'P3' });
     Y.applyUpdate(remote.docs.tasks, Y.encodeStateAsUpdate(local.docs.tasks), 'remote');
     const baseline = local.getData().tasks;
@@ -171,7 +171,7 @@ describe('batch task settings', () => {
 
 describe('moving selected task branches', () => {
   it('moves the whole selection in source order in one transaction, retaining selected descendants and undo history', () => {
-    const store = new NexusStore('u');
+    const store = new AxisStore('u');
     const project = store.createProject('Project');
     const a = store.createTask({ title: 'A', parentId: project.id, order: 0 });
     const child = store.createTask({ title: 'child', parentId: a.id });
@@ -192,7 +192,7 @@ describe('moving selected task branches', () => {
   });
 
   it('rejects an invalid destination for the entire batch and preserves exact insertion with exhausted numeric gaps', () => {
-    const store = new NexusStore('u');
+    const store = new AxisStore('u');
     const a = store.createTask({ title: 'A', status: 'todo' });
     const child = store.createTask({ title: 'child', parentId: a.id });
     const b = store.createTask({ title: 'B', status: 'todo', order: 1 });

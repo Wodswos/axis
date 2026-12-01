@@ -99,7 +99,7 @@ export function bootstrapScript(environment: WorkspaceEnvironment): string {
   const host = config.runtime === 'ssh';
   const lines = [
     'set -eu',
-    '# nexus:bootstrap',
+    '# axis:bootstrap',
     'umask 077',
     ...envLoader,
     ...(host ? [`load_env ${quote(config.secretRef)}`] : []),
@@ -165,9 +165,9 @@ export function bootstrapScript(environment: WorkspaceEnvironment): string {
     `if ! tmux has-session -t ${quote('=' + environment.session)} 2>/dev/null; then`,
     `  tmux new-session -d -s ${quote(environment.session)} -c "$workdir" ${quote('sh -c ' + quote(launch))}`,
     'fi',
-    'printf \'NEXUS_DIRECTORY=%s\\n\' "$workdir"',
+    'printf \'AXIS_DIRECTORY=%s\\n\' "$workdir"',
     ...(config.repository
-      ? ['printf \'NEXUS_COMMIT=%s\\n\' "$(git -C "$workdir" rev-parse HEAD)"']
+      ? ['printf \'AXIS_COMMIT=%s\\n\' "$(git -C "$workdir" rev-parse HEAD)"']
       : []),
   );
   return lines.join('\n');
@@ -212,7 +212,7 @@ export function createRuntimeCommand(
       '-c',
       'while :; do sleep 3600; done',
     ]);
-    return `set -eu\n# nexus:provision-docker\n${dockerVolumeProvision(environment, userId)}\nif docker inspect ${quote(name)} >/dev/null 2>&1; then test "$(${inspect})" = ${quote(userId)}; docker start ${quote(name)} >/dev/null; else ${create}; fi`;
+    return `set -eu\n# axis:provision-docker\n${dockerVolumeProvision(environment, userId)}\nif docker inspect ${quote(name)} >/dev/null 2>&1; then test "$(${inspect})" = ${quote(userId)}; docker start ${quote(name)} >/dev/null; else ${create}; fi`;
   }
   const manifest = {
     apiVersion: 'v1',
@@ -253,14 +253,14 @@ export function createRuntimeCommand(
   ]);
   return [
     'set -eu',
-    '# nexus:provision-kubernetes',
+    '# axis:provision-kubernetes',
     ...kubernetesPvcProvision(environment, userId),
     `if ${words([...kube(config), 'get', 'pod', name])} >/dev/null 2>&1; then`,
     `  test "$(${inspect})" = ${quote(userId)}`,
     'else',
-    `  ${words([...kube(config), 'create', '-f', '-'])} <<'NEXUS_POD_MANIFEST'`,
+    `  ${words([...kube(config), 'create', '-f', '-'])} <<'AXIS_POD_MANIFEST'`,
     JSON.stringify(manifest),
-    'NEXUS_POD_MANIFEST',
+    'AXIS_POD_MANIFEST',
     'fi',
     words([
       ...kube(config),
@@ -372,10 +372,10 @@ export function deliveryCommand(
 ): string {
   if (!/^%\d+$/.test(paneId) || !/^[A-Za-z0-9_-]{1,128}$/.test(id))
     throw new Error('指令目标无效');
-  const buffer = `nexus-${id}`;
+  const buffer = `axis-${id}`;
   return [
     'set -eu',
-    '# nexus:deliver',
+    '# axis:deliver',
     `trap ${quote(words(['tmux', 'delete-buffer', '-b', buffer]) + ' 2>/dev/null || true')} EXIT`,
     words(['tmux', 'load-buffer', '-b', buffer, '-']),
     ...(expected
@@ -405,13 +405,13 @@ export function stopRuntimeCommand(environment: WorkspaceEnvironment): string {
     '-',
   ]);
   return [
-    `${remove} <<'NEXUS_DELETE_OPTIONS'`,
+    `${remove} <<'AXIS_DELETE_OPTIONS'`,
     JSON.stringify({
       apiVersion: 'v1',
       kind: 'DeleteOptions',
       preconditions: { uid: environment.resourceUid },
     }),
-    'NEXUS_DELETE_OPTIONS',
+    'AXIS_DELETE_OPTIONS',
   ].join('\n');
 }
 
@@ -431,7 +431,7 @@ export function initializeWorkspaceLayout(environment: WorkspaceEnvironment): vo
   environment.storage = ['ssh', 'linux-user'].includes(config.runtime)
     ? { kind: 'directory', mountRoot: environment.workRoot || '', managed: true }
     : config.storage === 'ephemeral' ? { kind: 'ephemeral', mountRoot, managed: true }
-      : { kind: config.runtime === 'docker' ? 'docker-volume' : 'pvc', mountRoot, name: config.volumeName || `nexus-data-${environment.id}`, managed: !config.volumeName };
+      : { kind: config.runtime === 'docker' ? 'docker-volume' : 'pvc', mountRoot, name: config.volumeName || `axis-data-${environment.id}`, managed: !config.volumeName };
 }
 function workspaceBootstrapScript(environment: WorkspaceEnvironment): string {
   const host = ['ssh', 'linux-user'].includes(environment.config.runtime);
@@ -439,7 +439,7 @@ function workspaceBootstrapScript(environment: WorkspaceEnvironment): string {
   const terminal=environment.config.terminalPolicy!=='on-demand';
   const credentials = environment.credentialFile || environment.config.secretRef;
   return [
-    'set -eu', '# nexus:bootstrap', 'umask 077',
+    'set -eu', '# axis:bootstrap', 'umask 077',
     ...(host && credentials ? [loadEnvironmentScript(credentials)] : []),
     ...(terminal ? (host ? ['command -v tmux >/dev/null 2>&1 || { echo "执行环境需要预装 tmux" >&2; exit 1; }'] : [
       'if ! command -v tmux >/dev/null 2>&1 || ! command -v git >/dev/null 2>&1; then',
@@ -468,7 +468,7 @@ function dockerVolumeProvision(environment: WorkspaceEnvironment, userId: string
     : `owner="$(${words(['docker','volume','inspect','--format','{{index .Labels "nexus.owner"}}',name])})"; [ -z "$owner" ] || [ "$owner" = '<no value>' ] || [ "$owner" = ${quote(userId)} ]`;
   const setup = environment.config.runUser ? words(['docker','run','--rm','--user','0','--mount',`type=volume,source=${name},target=${environment.storage.mountRoot}`,'--entrypoint','sh',environment.config.image,'-c',
     `set -eu; root=${quote(environment.workRoot!)}; [ ! -L "$root" ]; mkdir -p "$root"; chown ${quote(environment.config.runUser)} "$root"; chmod 700 "$root"`]) : '';
-  return [provision, ...(environment.storage.uid ? [`test "$(${created})" = ${quote(environment.storage.uid)}`] : []), setup, `printf 'NEXUS_VOLUME_UID=%s\n' "$(${created})"`].filter(Boolean).join('\n');
+  return [provision, ...(environment.storage.uid ? [`test "$(${created})" = ${quote(environment.storage.uid)}`] : []), setup, `printf 'AXIS_VOLUME_UID=%s\n' "$(${created})"`].filter(Boolean).join('\n');
 }
 export function pvcManifest(environment: WorkspaceEnvironment, userId: string) {
   return { apiVersion: 'v1', kind: 'PersistentVolumeClaim', metadata: { name: environment.storage!.name, namespace: environment.config.namespace || 'default', labels: { 'nexus.owner': userId, 'nexus.environment': environment.id } }, spec: { accessModes: ['ReadWriteOnce'], ...(environment.config.storageClass ? { storageClassName: environment.config.storageClass } : {}), resources: { requests: { storage: environment.config.storageSize || '10Gi' } } } };
@@ -477,16 +477,16 @@ function kubernetesPvcProvision(environment: WorkspaceEnvironment, userId: strin
   if (environment.storage?.kind !== 'pvc') return [];
   const get = words([...kube(environment.config), 'get', 'pvc', environment.storage.name!]);
   const uid = `$(${get} -o ${quote('jsonpath={.metadata.uid}')})`;
-  const identity = [...(environment.storage.uid ? [`test "${uid}" = ${quote(environment.storage.uid)} || { echo "PVC 已被替换，停止准备" >&2; exit 1; }`] : []), `printf 'NEXUS_PVC_UID=%s\\n' "${uid}"`];
+  const identity = [...(environment.storage.uid ? [`test "${uid}" = ${quote(environment.storage.uid)} || { echo "PVC 已被替换，停止准备" >&2; exit 1; }`] : []), `printf 'AXIS_PVC_UID=%s\\n' "${uid}"`];
   if (!environment.storage.managed) return [`owner="$(${get} -o ${quote('jsonpath={.metadata.labels.nexus\\.owner}')})"; [ -z "$owner" ] || [ "$owner" = ${quote(userId)} ]`, ...identity];
-  return [`if ${get} >/dev/null 2>&1; then`, `  test "$(${get} -o ${quote('jsonpath={.metadata.labels.nexus\\.environment}')})" = ${quote(environment.id)}`, `  test "$(${get} -o ${quote('jsonpath={.metadata.labels.nexus\\.owner}')})" = ${quote(userId)}`, 'else', ...(environment.storage.uid ? ['echo "PVC 已丢失，停止准备以免覆盖数据状态" >&2; exit 1'] : [`  ${words([...kube(environment.config), 'create', '-f', '-'])} <<'NEXUS_PVC'`, JSON.stringify(pvcManifest(environment, userId)), 'NEXUS_PVC']), 'fi', ...identity];
+  return [`if ${get} >/dev/null 2>&1; then`, `  test "$(${get} -o ${quote('jsonpath={.metadata.labels.nexus\\.environment}')})" = ${quote(environment.id)}`, `  test "$(${get} -o ${quote('jsonpath={.metadata.labels.nexus\\.owner}')})" = ${quote(userId)}`, 'else', ...(environment.storage.uid ? ['echo "PVC 已丢失，停止准备以免覆盖数据状态" >&2; exit 1'] : [`  ${words([...kube(environment.config), 'create', '-f', '-'])} <<'AXIS_PVC'`, JSON.stringify(pvcManifest(environment, userId)), 'AXIS_PVC']), 'fi', ...identity];
 }
 export function linuxUserProvisionScript(environment: WorkspaceEnvironment): string {
   const user = environment.executionUser, root = environment.workRoot;
   if (!user || !/^nx_[a-f0-9]{24}$/.test(user) || !root || !root.endsWith(`/${environment.id}/data`)) throw new Error('Linux Workspace 归属信息无效');
   const home = root.slice(0, -5) + '/home', ledger = `/var/lib/nexus/managed/${environment.id}`;
   const script = [
-    'set -eu', 'umask 077', '# nexus:provision-linux-user', 'test "$(id -u)" = 0',
+    'set -eu', 'umask 077', '# axis:provision-linux-user', 'test "$(id -u)" = 0',
     `for tool in useradd userdel getent sudo ${environment.config.terminalPolicy==='on-demand'?'':'tmux '}git realpath stat prlimit; do command -v "$tool" >/dev/null 2>&1 || { echo "Linux Workspace 缺少工具 $tool" >&2; exit 1; }; done`,
     `user=${quote(user)}`, `root=${quote(root)}`, `home=${quote(home)}`, `ledger=${quote(ledger)}`,
     'mkdir -p /var/lib/nexus/managed', 'chmod 700 /var/lib/nexus/managed',
@@ -519,7 +519,7 @@ export function linuxUserProvisionScript(environment: WorkspaceEnvironment): str
       '[ -d "$source_copy" ] && [ ! -L "$source_copy" ] || exit 1',
       'if [ ! -d "$root/.source.git" ]; then cp -R -- "$source_copy" "$root/.source.git"; chown -R "$user:$user" "$root/.source.git"; fi',
     ] : []),
-    'printf \'NEXUS_UID=%s\\n\' "$(id -u "$user")"',
+    'printf \'AXIS_UID=%s\\n\' "$(id -u "$user")"',
   ].join('\n');
   if (repositorySource(environment.config) === 'local') {
     const stage = [
@@ -536,11 +536,11 @@ export function linuxUserProvisionScript(environment: WorkspaceEnvironment): str
       // without a mirror remote or a push refspec that could affect the source repository.
       'git -c core.fsmonitor=false -c core.hooksPath=/dev/null -C "$staging/repo.git" fetch --no-tags --no-write-fetch-head -- "$source" "+refs/remotes/origin/*:refs/remotes/origin/*"',
       ...(environment.config.repository ? [`git -c core.fsmonitor=false -c core.hooksPath=/dev/null -C "$staging/repo.git" remote set-url origin ${quote(environment.config.repository)}`] : []),
-      `sudo -n -- sh -s -- "$staging/repo.git" <<'NEXUS_LINUX_USER'`, script, 'NEXUS_LINUX_USER',
+      `sudo -n -- sh -s -- "$staging/repo.git" <<'AXIS_LINUX_USER'`, script, 'AXIS_LINUX_USER',
     ];
     return stage.join('\n');
   }
-  return `sudo -n -- sh -s <<'NEXUS_LINUX_USER'\n${script}\nNEXUS_LINUX_USER`;
+  return `sudo -n -- sh -s <<'AXIS_LINUX_USER'\n${script}\nAXIS_LINUX_USER`;
 }
 
 export function pauseRuntimeCommand(environment: WorkspaceEnvironment): string {
@@ -560,7 +560,7 @@ export function linuxUserStopCommand(environment: WorkspaceEnvironment): string 
     'for attempt in 1 2 3 4 5; do pgrep -u \"$uid\" >/dev/null || break; sleep 0.2; done',
     'pkill -KILL -u \"$uid\" 2>/dev/null || [ \"$?\" = 1 ]',
   ].join('\n');
-  return `sudo -n -- sh -s <<'NEXUS_STOP_USER'\n${script}\nNEXUS_STOP_USER`;
+  return `sudo -n -- sh -s <<'AXIS_STOP_USER'\n${script}\nAXIS_STOP_USER`;
 }
 export function linuxUserRemoveCommand(environment: WorkspaceEnvironment): string {
   if (!environment.executionUser || !environment.executionUid || !environment.workRoot) throw new Error('Linux 用户身份尚未确认');
@@ -579,7 +579,7 @@ export function linuxUserRemoveCommand(environment: WorkspaceEnvironment): strin
     // Retain the root-owned UID ledger as a tombstone. A missing user can never adopt old data on retry.
     'printf "deleted\n" >> "$ledger"',
   ].join('\n');
-  return `sudo -n -- sh -s <<'NEXUS_DELETE_USER'\n${script}\nNEXUS_DELETE_USER`;
+  return `sudo -n -- sh -s <<'AXIS_DELETE_USER'\n${script}\nAXIS_DELETE_USER`;
 }
 
 export function memoryBytes(value: string): number {

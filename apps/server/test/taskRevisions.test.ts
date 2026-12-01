@@ -9,7 +9,7 @@ import { setupSync } from '../src/sync';
 import { setupTaskDescriptions } from '../src/taskDescriptions';
 let dir: string, db: DB, sync: ReturnType<typeof setupSync>, descriptions: ReturnType<typeof setupTaskDescriptions>, app: Hono, userId: string, otherId: string, taskId: string;
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), 'nexus-revisions-')); db = new DB(dir); app = new Hono();
+  dir = mkdtempSync(join(tmpdir(), 'axis-revisions-')); db = new DB(dir); app = new Hono();
   userId = db.createUser('alice', 'hash', 'salt', true).id; otherId = db.createUser('bob', 'hash', 'salt', false).id;
   sync = setupSync(createAdaptorServer(app), db, () => null);
   descriptions = setupTaskDescriptions(app, db, () => sync, c => c.req.header('Test-User') ?? null);

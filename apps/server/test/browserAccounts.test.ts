@@ -25,7 +25,7 @@ async function invite() {
 }
 
 beforeAll(async () => {
-  dir = mkdtempSync(join(tmpdir(), 'nexus-accounts-'));
+  dir = mkdtempSync(join(tmpdir(), 'axis-accounts-'));
   const require = createRequire(import.meta.url);
   child = spawn(process.execPath, ['--import', require.resolve('tsx/esm'), fileURLToPath(new URL('../src/index.ts', import.meta.url))], {
     env: { ...process.env, PORT: '0', NODE_ENV: 'test', COOKIE_SECURE: 'false', PUBLIC_ORIGIN: '', DATA_DIR: dir },
@@ -36,7 +36,7 @@ beforeAll(async () => {
   await new Promise<void>((resolve, reject) => {
     const timeout = setTimeout(() => reject(new Error(`Server startup failed: ${diagnostics}`)), 10000);
     child.stdout!.on('data', (bytes) => {
-      const match = /Nexus server on :(\d+)/.exec(bytes.toString());
+      const match = /Axis server on :(\d+)/.exec(bytes.toString());
       if (match) { base = `http://127.0.0.1:${match[1]}`; clearTimeout(timeout); resolve(); }
     });
     child.once('exit', () => { clearTimeout(timeout); reject(new Error(`Server exited: ${diagnostics}`)); });
@@ -74,7 +74,7 @@ class Browser {
 
 describe('saved browser accounts', () => {
   it('bounds saved accounts, hashes device credentials and never extends expiry by switching', () => {
-    const location = mkdtempSync(join(tmpdir(), 'nexus-grants-'));
+    const location = mkdtempSync(join(tmpdir(), 'axis-grants-'));
     const db = new DB(location);
     const now = Date.now();
     const clock = vi.spyOn(Date, 'now').mockReturnValue(now);

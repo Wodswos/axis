@@ -1,4 +1,4 @@
-import type { NexusData, Review, ReviewFacts, ReviewKind, ReviewPeriod, Settings, Task } from './types';
+import type { AxisData, Review, ReviewFacts, ReviewKind, ReviewPeriod, Settings, Task } from './types';
 import { addDays, dateFromDayKey, dayKeyOf, startOfDay, startOfWeek } from './time';
 import { activeTasks, ancestorsOf, isProject, isStructural } from './tree';
 import { workProgress } from './work';
@@ -21,7 +21,7 @@ export function periodOfReview(review: Review): ReviewPeriod {
 }
 
 /** Current task facts, never inferred from updatedAt. Finalizing stores an immutable snapshot. */
-export function reviewFacts(data: NexusData, period: ReviewPeriod, now = Date.now(), bounds?: { start: number; end: number; todayEnd?: number }): ReviewFacts {
+export function reviewFacts(data: AxisData, period: ReviewPeriod, now = Date.now(), bounds?: { start: number; end: number; todayEnd?: number }): ReviewFacts {
   const start = bounds?.start ?? dateFromDayKey(period.start).getTime();
   const periodEnd = bounds?.end ?? dateFromDayKey(period.end).getTime();
   const end = Math.min(periodEnd, now);

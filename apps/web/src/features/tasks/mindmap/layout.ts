@@ -1,8 +1,8 @@
-import { taskTitleText, isStructural, type MindFont, type Task } from '@nexus/core';
+import { taskTitleText, isStructural, type MindFont, type Task } from '@axis/core';
 import { titleAppearance } from './appearance';
-import { UI_GEOMETRY } from '@nexus/ui';
+import { UI_GEOMETRY } from '@axis/ui';
 
-export const VIRTUAL_ROOT_ID = '__cortex_all__';
+export const VIRTUAL_ROOT_ID = '__axis_all__';
 export type BranchSide = 'left' | 'right';
 export interface MindMetrics { width: number; height: number; padX: number; padY: number; signature: string }
 export interface MindPosition { x: number; y: number; depth: number; side: BranchSide; branch: number }

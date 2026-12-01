@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Bot, LoaderCircle, RefreshCw } from 'lucide-react';
-import { Button, Dialog, DialogContent, SelectField, Segmented, SegmentedList, SegmentedTrigger, SegmentedContent } from '@nexus/ui';
-import { newUuid, DEFAULT_AGENT_PROMPT, AGENT_PRODUCT_PRESETS, validateWorkspaceConfig, renderAgentPrompt, resolveWorkspace, workspaceChoices, workspaceUniqueName, type WorkspaceConfig, type WorkspaceEnvironment, type WorkspacePane } from '@nexus/core';
-import { api, apiUrl, currentStore, useNexus, useNexusData } from '@nexus/crdt';
+import { Button, Dialog, DialogContent, SelectField, Segmented, SegmentedList, SegmentedTrigger, SegmentedContent } from '@axis/ui';
+import { newUuid, DEFAULT_AGENT_PROMPT, AGENT_PRODUCT_PRESETS, validateWorkspaceConfig, renderAgentPrompt, resolveWorkspace, workspaceChoices, workspaceUniqueName, type WorkspaceConfig, type WorkspaceEnvironment, type WorkspacePane } from '@axis/core';
+import { api, apiUrl, currentStore, useAxis, useAxisData } from '@axis/crdt';
 import { WorkspaceConfiguration } from './WorkspaceConfiguration';
 import { agentWorkspaceApi, type WorkspaceProfileView, type WorkspaceAgentView } from './agentWorkspaceApi';
 
@@ -14,7 +14,7 @@ export function WorkspaceAgentCreate({ taskId, workspaceId, config: inheritedCon
   intent?: 'agent' | 'workspace'; initialProfileId?: string;
   beforeAction: () => Promise<void>; onCreated: (environment: WorkspaceEnvironment, agent?: WorkspaceAgentView) => void; onClose: () => void;
 }) {
-  const store = useNexus(), data = useNexusData();
+  const store = useAxis(), data = useAxisData();
   const task = data.tasks.find(row => row.id === taskId);
   const unique = (prefix: string) => workspaceUniqueName(prefix, task?.title ?? '', newUuid());
   const [profiles, setProfiles] = useState<WorkspaceProfileView[]>(() => (data.workspaceProfiles ?? []).filter(profile => !profile.deletedAt));
@@ -43,7 +43,7 @@ export function WorkspaceAgentCreate({ taskId, workspaceId, config: inheritedCon
   const [command, setCommand] = useState('codex app-server');
   const [directoryMode, setDirectoryMode] = useState<'worktree' | 'custom' | 'isolated'>((inheritedEnvironment?.config.repository||inheritedEnvironment?.config.localRepository||hasRepository)?'worktree':'isolated');
   const [directory, setDirectory] = useState(inheritedEnvironment?.directory||config.directory);
-  const [model,setModel]=useState(''),[providerId,setProviderId]=useState(''),[providers,setProviders]=useState<import('@nexus/core').ProviderInstance[]>([]),[createTerminal,setCreateTerminal]=useState(false);
+  const [model,setModel]=useState(''),[providerId,setProviderId]=useState(''),[providers,setProviders]=useState<import('@axis/core').ProviderInstance[]>([]),[createTerminal,setCreateTerminal]=useState(false);
   useEffect(()=>{void agentWorkspaceApi.providers().then(setProviders).catch(()=>{});},[]);
   const [worktreeName, setWorktreeName] = useState(() => unique('task'));
   const [panes, setPanes] = useState<WorkspacePane[]>([]), [paneId, setPaneId] = useState('');

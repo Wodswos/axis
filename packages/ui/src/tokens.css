@@ -1,5 +1,13 @@
 /* UI_ENGINEERING_SPEC.md is the source of truth. Raw palette values live here. */
 :root {
+  /* Axis brand artwork, shared by UI logo instances. */
+  --brand-logo-background: #111113;
+  --brand-logo-primary: #fafafa;
+  --brand-logo-secondary: #b4b4bc;
+  --brand-logo-muted: #7a7a82;
+  --brand-logo-outline: rgba(255, 255, 255, 0.1);
+  --brand-logo-dim: #52525b;
+
   --bg-canvas: #ffffff;
   --bg-subtle: #f8fafc;
   --bg-muted: #f1f5f9;

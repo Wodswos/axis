@@ -1,9 +1,9 @@
 import React, { useCallback, useMemo, useSyncExternalStore } from 'react';
-import { useNexus } from '@nexus/crdt';
-import { SelectField, terminalTheme } from '@nexus/ui';
+import { useAxis } from '@axis/crdt';
+import { SelectField, terminalTheme } from '@axis/ui';
 
 type TerminalAppearance = 'auto' | 'light' | 'dark';
-const preferenceEvent = 'nexus-terminal-appearance';
+const preferenceEvent = 'axis-terminal-appearance';
 const memoryPreferences = new Map<string, TerminalAppearance>();
 const subscribeTheme = (notify: () => void) => {
   const observer = new MutationObserver(notify);
@@ -14,7 +14,7 @@ const interfaceIsDark = () => document.documentElement.classList.contains('dark'
 
 /** Appearance only: switching themes never reconnects the terminal or sends remote input. */
 export function useTerminalAppearance() {
-  const store = useNexus(), key = `nexus-terminal-appearance:${store.userId}`;
+  const store = useAxis(), key = `axis-terminal-appearance:${store.userId}`;
   const read = useCallback((): TerminalAppearance => {
     if (memoryPreferences.has(key)) return memoryPreferences.get(key)!;
     try { const value = localStorage.getItem(key); return value === 'light' || value === 'dark' ? value : 'auto'; }

@@ -18,7 +18,8 @@ pub(crate) struct DesktopApi {
 
 impl DesktopApi {
     pub(crate) fn new() -> Result<Self, &'static str> {
-        let configured = option_env!("NEXUS_DESKTOP_API_ORIGIN")
+        let configured = option_env!("AXIS_DESKTOP_API_ORIGIN")
+            .or(option_env!("NEXUS_DESKTOP_API_ORIGIN"))
             .or(option_env!("CORTEX_DESKTOP_API_ORIGIN"))
             .unwrap_or(DEFAULT_ORIGIN);
         let origin = Url::parse(configured).map_err(|_| "invalid desktop API origin")?;
@@ -58,7 +59,7 @@ impl DesktopApi {
             .expect("serialize desktop API origin");
         format!(
             "if (location.protocol === 'tauri:' && location.host === 'localhost') {{ \
-             window.__CORTEX_DESKTOP_ORIGIN__ = {origin}; }}"
+             window.__AXIS_DESKTOP_ORIGIN__ = {origin}; }}"
         )
     }
 }

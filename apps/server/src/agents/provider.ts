@@ -120,7 +120,7 @@ class AcpSession implements ProviderSession {
   async open(input: ProviderOpen) {
     const result = await this.rpc.call("initialize", {
       protocolVersion: 1,
-      clientInfo: { name: "nexus", version: "1.0" },
+      clientInfo: { name: "axis", version: "1.0" },
       clientCapabilities: {
         fs: { readTextFile: false, writeTextFile: false },
         terminal: false,
@@ -275,7 +275,7 @@ class CodexSession implements ProviderSession {
   async open(input: ProviderOpen) {
     this.model = input.model;
     const result = await this.rpc.call("initialize", {
-      clientInfo: { name: "nexus", title: "Nexus", version: "1.0" },
+      clientInfo: { name: "axis", title: "Axis", version: "1.0" },
       capabilities: { experimentalApi: true },
     });
     this.capabilities.version =

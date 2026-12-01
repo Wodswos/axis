@@ -12,7 +12,7 @@ flowchart TB
     Chat[Agent 对话]
     Terminal[xterm 终端]
   end
-  subgraph Product[Nexus Docker 容器]
+  subgraph Product[Axis Docker 容器]
     API[REST / SSE / WebSocket]
     DB[(账号、消息、Run、事件)]
     Commands[短命令等待队列]
@@ -46,31 +46,31 @@ SSH 负责到达执行环境和管理文件／进程。模型请求由远端 Cod
 sequenceDiagram
   actor User as 用户
   participant UI as 网页
-  participant Nexus as Nexus 服务
+  participant Axis as Axis 服务
   participant DB as 消息与 Run 存储
   participant Host as 远端持久宿主
   participant Codex as Codex App Server
   User->>UI: 发送消息
-  UI->>Nexus: POST 消息 + 幂等 ID
-  Nexus->>DB: 保存消息与执行记录
-  Nexus->>Host: host/turn
+  UI->>Axis: POST 消息 + 幂等 ID
+  Axis->>DB: 保存消息与执行记录
+  Axis->>Host: host/turn
   Host->>Codex: turn/start(threadId, input)
   Codex-->>Host: 文本增量 / 工具事件
-  Host-->>Nexus: 有序事件 + 执行回执
-  Nexus->>DB: 更新消息投影与 Run
-  Nexus-->>UI: SSE 增量
+  Host-->>Axis: 有序事件 + 执行回执
+  Axis->>DB: 更新消息投影与 Run
+  Axis-->>UI: SSE 增量
   opt 需要审批或澄清
     Codex-->>Host: 审批 / 选择题请求
-    Host-->>Nexus: 待回应请求
-    Nexus-->>UI: 问题卡
+    Host-->>Axis: 待回应请求
+    Axis-->>UI: 问题卡
     User->>UI: 回答
-    UI->>Nexus: 提交请求对应的答案
-    Nexus->>Host: host/answer
+    UI->>Axis: 提交请求对应的答案
+    Axis->>Host: host/answer
     Host->>Codex: 原请求的响应
   end
   Codex-->>Host: turn/completed + 最终状态
-  Host-->>Nexus: completed / failed / cancelled
-  Nexus-->>UI: 更新本次执行状态
+  Host-->>Axis: completed / failed / cancelled
+  Axis-->>UI: 更新本次执行状态
 ```
 
 Agent 通过任务范围 REST 凭据读取 Task 或写回报告，是另一条业务回调链路。它不替代 App Server 会话协议。`turn` 结束不自动把 Task 标为已完成。
@@ -80,7 +80,7 @@ Agent 通过任务范围 REST 凭据读取 Task 或写回报告，是另一条�
 ```mermaid
 flowchart LR
   Event[收到日志或错误] --> Origin{来源}
-  Origin -->|Nexus 短命令执行器| SSH[SSH 队列满 / 排队超时]
+  Origin -->|Axis 短命令执行器| SSH[SSH 队列满 / 排队超时]
   Origin -->|Codex stderr| Catalog[模型目录刷新超时]
   Origin -->|协议执行结果| Run[Run 失败 / 中断]
   SSH --> Check[检查请求结果与后续恢复]
@@ -102,7 +102,7 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-  Web[Nexus 网页] <-->|REST / SSE| Gateway[Nexus 会话管理]
+  Web[Axis 网页] <-->|REST / SSE| Gateway[Axis 会话管理]
   CLI[终端 Codex CLI] <-->|连接同一端点| Runtime
   Gateway <-->|SSH 安全通道与协议连接| Runtime
   subgraph Boundary[同一账号与兼容执行边界]
@@ -119,8 +119,8 @@ App Server 管理多个 thread；Agent 保持自己的 Task、thread、工作目
 
 ```mermaid
 erDiagram
-  NEXUS_ACCOUNT ||--o{ WORKSPACE : owns
-  NEXUS_ACCOUNT ||--o{ APP_SERVER : owns
+  AXIS_ACCOUNT ||--o{ WORKSPACE : owns
+  AXIS_ACCOUNT ||--o{ APP_SERVER : owns
   WORKSPACE ||--o{ APP_SERVER_BINDING : offers
   APP_SERVER ||--o{ APP_SERVER_BINDING : available_via
   APP_SERVER ||--o{ AGENT_SESSION : hosts
@@ -155,7 +155,7 @@ flowchart TD
 
 | 共享条件 | 不兼容时的行为 |
 | --- | --- |
-| Nexus 账号相同 | 拒绝跨账号候选，不能只按 host 合并 |
+| Axis 账号相同 | 拒绝跨账号候选，不能只按 host 合并 |
 | machine-id、执行 UID、容器／Pod 身份及文件可见范围兼容 | 创建独立实例；相同 SSH 主机不等于相同环境 |
 | Provider 登录身份、配置目录、启动命令和协议版本兼容 | 分开实例；不能静默切换模型账号 |
 | 代理与进程级环境一致 | 分开实例或显式维护，不为新增 Agent 重启已有实例 |
@@ -163,32 +163,32 @@ flowchart TD
 
 逐步开放跨 Workspace 共享。第一阶段可在单个 Workspace 的执行边界内复用，避免销毁某个环境时连带终止其他环境的 Agent。Namespace 名称或 worktree 名称本身不是权限隔离证明。
 
-## 6. CLI 与 Nexus 共用会话
+## 6. CLI 与 Axis 共用会话
 
 ```mermaid
 sequenceDiagram
   participant CLI as 终端 CLI
-  participant Nexus as Nexus
+  participant Axis as Axis
   participant Server as 同一 App Server
-  participant DB as Nexus 消息投影
-  Nexus->>Server: initialize + resume(threadId)
+  participant DB as Axis 消息投影
+  Axis->>Server: initialize + resume(threadId)
   CLI->>Server: 连接同一端点 + resume(threadId)
   CLI->>Server: 用户输入
-  Server-->>Nexus: 原生用户消息与 turn 事件
-  Nexus->>DB: 按原生 ID 去重写入，来源 CLI
+  Server-->>Axis: 原生用户消息与 turn 事件
+  Axis->>DB: 按原生 ID 去重写入，来源 CLI
   Server-->>CLI: 流式输出
-  Server-->>Nexus: 同一流式输出
+  Server-->>Axis: 同一流式输出
   opt 两端几乎同时回答同一审批
     CLI->>Server: 第一个有效答案
-    Nexus->>Server: 第二个答案
-    Server-->>Nexus: 已处理 / 过期
-    Nexus->>DB: 对齐已处理状态，不重复执行
+    Axis->>Server: 第二个答案
+    Server-->>Axis: 已处理 / 过期
+    Axis->>DB: 对齐已处理状态，不重复执行
   end
 ```
 
-实际实现必须按安装版本验证事件订阅、历史分页和多客户端审批行为；不能假定所有通知都向所有连接广播。Nexus 按 `threadId / turnId / itemId` 路由并去重，CLI 发起的执行也要出现在会话历史中。CLI 正在执行时，Nexus 服从原生 busy／steer 能力，不启动第二个 writer；用户明确选择排队或支持的 steering。断线后的审批和外部输入通过原生状态与历史补齐。
+实际实现必须按安装版本验证事件订阅、历史分页和多客户端审批行为；不能假定所有通知都向所有连接广播。Axis 按 `threadId / turnId / itemId` 路由并去重，CLI 发起的执行也要出现在会话历史中。CLI 正在执行时，Axis 服从原生 busy／steer 能力，不启动第二个 writer；用户明确选择排队或支持的 steering。断线后的审批和外部输入通过原生状态与历史补齐。
 
-Nexus 自动创建的“打开 Codex CLI”入口应连接所绑定 App Server，再选择同一 thread。普通 Shell 保留为单独入口。直接在另一个独立 App Server 上 `resume` 同一历史 ID，仍可能触发只读保护。`codex --remote` 是可使用的官方入口；与官方 App 远程连接的自动发现也需验证，不能仅因 CLI 可连接就宣称 App 会自动连接该自定义实例。
+Axis 自动创建的“打开 Codex CLI”入口应连接所绑定 App Server，再选择同一 thread。普通 Shell 保留为单独入口。直接在另一个独立 App Server 上 `resume` 同一历史 ID，仍可能触发只读保护。`codex --remote` 是可使用的官方入口；与官方 App 远程连接的自动发现也需验证，不能仅因 CLI 可连接就宣称 App 会自动连接该自定义实例。
 
 ## 7. 旧会话迁移与服务生命周期
 
@@ -212,7 +212,7 @@ stateDiagram-v2
 
 ```mermaid
 flowchart TD
-  Stop[停止或销毁 App Server] --> Managed{Nexus 是否拥有实例}
+  Stop[停止或销毁 App Server] --> Managed{Axis 是否拥有实例}
   Managed -->|外部实例| Detach[仅解除关联与本地连接]
   Managed -->|受管实例| References[列出全部 Agent、CLI、Workspace 引用]
   References --> Active{仍有活动执行或待处理审批}
@@ -235,6 +235,6 @@ flowchart LR
   Migrate --> Operate[引用计数、draining、销毁与诊断]
 ```
 
-验收需覆盖：两个 Agent 不串消息／目录／任务凭据；跨账号拒绝；CLI 与 Nexus 都能查看和输入；审批只执行一次；停止一个 Agent 不影响另一个；服务重启不重发任务；迁移保留原 thread 和历史；共享环境销毁能列出全部影响。以上未通过前，不能把注册表或一个“选择 App Server”的空控件视为迁移完成。
+验收需覆盖：两个 Agent 不串消息／目录／任务凭据；跨账号拒绝；CLI 与 Axis 都能查看和输入；审批只执行一次；停止一个 Agent 不影响另一个；服务重启不重发任务；迁移保留原 thread 和历史；共享环境销毁能列出全部影响。以上未通过前，不能把注册表或一个“选择 App Server”的空控件视为迁移完成。
 
 官方协议依据：[App Server](https://learn.chatgpt.com/docs/app-server)、[Remote connections](https://learn.chatgpt.com/docs/remote-connections)。具体当前部署能力仍以 [实现记录](AGENT_IMPLEMENTATION.md) 为准。

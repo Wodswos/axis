@@ -15,12 +15,12 @@ import {
   Plus,
   Terminal,
 } from 'lucide-react';
-import { Button, Input, Badge, Card, CardContent, CardHeader, CardTitle, cn } from '@nexus/ui';
-import { ACCENTS, Accent, generateICS, startOfDay, endOfDay, addDays, newId } from '@nexus/core';
-import { api, useNexus, useNexusData } from '@nexus/crdt';
+import { Button, Input, Badge, Card, CardContent, CardHeader, CardTitle, cn } from '@axis/ui';
+import { ACCENTS, Accent, generateICS, startOfDay, endOfDay, addDays, newId } from '@axis/core';
+import { api, useAxis, useAxisData } from '@axis/crdt';
 import { useAuth } from '@/app/auth';
 import { useTheme } from '@/app/theme';
-import { requestNotifPermission, getNotifPermission, nativeNotifSupported, onNotifPermissionChange } from '@nexus/platform';
+import { requestNotifPermission, getNotifPermission, nativeNotifSupported, onNotifPermissionChange } from '@axis/platform';
 import { isComposing } from '@/shared/ime';
 import { KubernetesConnections } from '@/shared/KubernetesConnections';
 import { AgentApiSettings } from './AgentApiSettings';
@@ -29,8 +29,8 @@ import { AccountSwitcher } from '../auth/AccountSwitcher';
 export default function SettingsPage() {
   const auth = useAuth();
   const theme = useTheme();
-  const store = useNexus();
-  const data = useNexusData();
+  const store = useAxis();
+  const data = useAxisData();
   const navigate = useNavigate();
   const fileRef = useRef<HTMLInputElement>(null);
   const [inviteCode, setInviteCode] = useState<string | null>(null);
@@ -134,7 +134,7 @@ export default function SettingsPage() {
     const blob = new Blob([JSON.stringify(store.exportSnapshot(), null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `nexus-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `axis-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(a.href);
   };
@@ -152,7 +152,7 @@ export default function SettingsPage() {
         title: `[${e.completed ? 'x' : ' '}] ${e.title}`,
         start: new Date(e.start),
         end: new Date(e.end),
-        description: e.taskId ? 'Nexus 时间块' : undefined,
+        description: e.taskId ? 'Axis 时间块' : undefined,
       }));
     const dueTasks = store
       .getData()
@@ -166,7 +166,7 @@ export default function SettingsPage() {
     const blob = new Blob([generateICS([...events, ...dueTasks])], { type: 'text/calendar' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = 'nexus.ics';
+    a.download = 'axis.ics';
     a.click();
     URL.revokeObjectURL(a.href);
   };
@@ -420,7 +420,7 @@ export default function SettingsPage() {
                 <Input aria-label="Agent 代理地址" value={serverProxyUrl} onChange={event => setServerProxyUrl(event.target.value)} placeholder="http://127.0.0.1:7890" className="h-8 text-xs" />
                 <label className="block space-y-1 text-xs text-muted"><span>不经过代理的地址</span><Input aria-label="不经过代理的地址" value={serverNoProxy} onChange={event => setServerNoProxy(event.target.value)} className="h-8 text-xs" /></label>
               </>}
-              <p className="text-micro leading-5 text-muted">作用于此连接下新启动的 SSH／独立用户 Agent；已运行的进程需结束后恢复会话。127.0.0.1 指执行主机，容器／Pod 请在环境中单独配置。Nexus 回调地址自动直连。</p>
+              <p className="text-micro leading-5 text-muted">作用于此连接下新启动的 SSH／独立用户 Agent；已运行的进程需结束后恢复会话。127.0.0.1 指执行主机，容器／Pod 请在环境中单独配置。Axis 回调地址自动直连。</p>
             </fieldset>
             <div className="text-micro text-muted/60">
               SSH 密码在服务端加密保存,不进入任务同步或 JSON 导出。
@@ -478,7 +478,7 @@ export default function SettingsPage() {
                     <CircleCheck className="h-3.5 w-3.5 text-[var(--success)]" /> 已授权
                   </>
                 ) : (
-                  <>{notifState === 'denied' ? nativeNotifications ? '请在 iPhone「设置 → 通知 → Nexus」中允许通知。' : '通知已被禁用，请在浏览器设置中允许通知。' : notifState === 'unsupported' ? '当前 Workspace 仅支持应用内提醒。' : '尚未授权，点击按钮后可开启通知。'}</>
+                  <>{notifState === 'denied' ? nativeNotifications ? '请在 iPhone「设置 → 通知 → Axis」中允许通知。' : '通知已被禁用，请在浏览器设置中允许通知。' : notifState === 'unsupported' ? '当前 Workspace 仅支持应用内提醒。' : '尚未授权，点击按钮后可开启通知。'}</>
                 )}
               </div>
             )}
@@ -538,7 +538,7 @@ export default function SettingsPage() {
           </CardContent>
         </Card>
 
-        <div className="pt-2 text-center text-micro text-muted/50">Nexus · local-first · CRDT 同步</div>
+        <div className="pt-2 text-center text-micro text-muted/50">Axis · local-first · CRDT 同步</div>
       </div>
     </div>
   );

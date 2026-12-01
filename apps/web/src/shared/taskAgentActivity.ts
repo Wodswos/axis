@@ -1,4 +1,4 @@
-import type { WorkspaceAgent } from '@nexus/core';
+import type { WorkspaceAgent } from '@axis/core';
 
 export const agentActivityLabels = {
   waiting: '等回复', review: '待验收', error: '需处理', running: '执行中',

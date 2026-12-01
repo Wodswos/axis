@@ -1,11 +1,11 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 // Default to the bundled offline app. A deployment can opt into its HTTPS origin.
-const remote = process.env.NEXUS_MOBILE_URL ?? process.env.CORTEX_MOBILE_URL;
-if (remote && new URL(remote).protocol !== 'https:') throw new Error('NEXUS_MOBILE_URL must use HTTPS');
+const remote = process.env.AXIS_MOBILE_URL ?? process.env.NEXUS_MOBILE_URL ?? process.env.CORTEX_MOBILE_URL;
+if (remote && new URL(remote).protocol !== 'https:') throw new Error('AXIS_MOBILE_URL must use HTTPS');
 const config: CapacitorConfig = {
   appId: 'app.cortex.ios',
-  appName: 'Nexus',
+  appName: 'Axis',
   webDir: 'www',
   ...(remote ? { server: { url: remote, cleartext: false } } : {}),
   // The web app owns safe-area padding and scrolls individual panes. Letting

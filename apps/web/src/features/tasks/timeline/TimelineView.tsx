@@ -9,7 +9,7 @@ import { isCalendarMonth } from '../taskWindow';
 import { useTaskViewData } from '../useTaskViewData';
 import { useUI } from '@/state/ui';
 import { useTaskDomFocus } from '../useTaskDomFocus';
-import { compareTaskPriority } from '@nexus/core';
+import { compareTaskPriority } from '@axis/core';
 import { PriorityDot } from '@/shared/components';
 
 /** The calendar is a task workspace view; the former /calendar route redirects here. */

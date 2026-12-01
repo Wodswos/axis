@@ -8,7 +8,7 @@ import { WebSocketServer, WebSocket } from 'ws';
 import { DB } from './db';
 import { decodeFrame, encodeFrame } from '../../../packages/crdt/src/framing';
 import { socketOriginAllowed, upgradeUrl, type WsIdentity } from './security';
-import { NexusStore } from '../../../packages/crdt/src/store';
+import { AxisStore } from '../../../packages/crdt/src/store';
 import type { RevisionMeta, TaskText } from './taskRevisions';
 
 export const DOC_NAMES = ['root', 'tasks', 'events', 'links', 'sessions', 'habits', 'habitLogs'] as const;
@@ -139,10 +139,10 @@ export function setupSync(server: ServerType, db: DB, verifyTicket: (ticket: str
   return {
     /** Stage against live rooms, persist all changes atomically, then broadcast.
      * No async work is allowed between the snapshot and commit. */
-    withStore<T>(userId: string, write: boolean, operation: (store: NexusStore) => T, commit?: (result: T) => void, revisionMeta: RevisionMeta = { source: 'api' }): T {
+    withStore<T>(userId: string, write: boolean, operation: (store: AxisStore) => T, commit?: (result: T) => void, revisionMeta: RevisionMeta = { source: 'api' }): T {
       const taskRoom = rooms.get(`${userId}:tasks`);
       if (taskRoom?.history?.size) flush(`${userId}:tasks`, taskRoom);
-      const store = new NexusStore(userId);
+      const store = new AxisStore(userId);
       try {
         const vectors = new Map<string, Uint8Array>();
         for (const name of DOC_NAMES) {

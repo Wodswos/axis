@@ -66,7 +66,7 @@ async function main() {
   await evalJS(`(async () => {
     if (navigator.serviceWorker) for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
     if (window.caches) for (const k of await caches.keys()) await caches.delete(k);
-    await indexedDB.databases().then(dbs => Promise.all(dbs.filter(d => d.name && d.name.startsWith('cortex:')).map(d => new Promise(r => { const q = indexedDB.deleteDatabase(d.name); q.onsuccess = q.onerror = q.onblocked = r; }))));
+    await indexedDB.databases().then(dbs => Promise.all(dbs.filter(d => d.name && d.name.startsWith('axis:')).map(d => new Promise(r => { const q = indexedDB.deleteDatabase(d.name); q.onsuccess = q.onerror = q.onblocked = r; }))));
     return 1;
   })()`);
   await nav(`${APP}/tasks`);
@@ -109,30 +109,30 @@ async function main() {
     sel.dispatchEvent(new Event('change', { bubbles: true }));
     return 'selected';
   })()`);
-  // 原生 select:等会话列表拉回后选 5cortex
+  // 原生 select:等会话列表拉回后选 5axis
   let picked = null;
   for (let i = 0; i < 10; i++) {
     picked = await evalJS(`(() => {
       const sel = [...document.querySelectorAll('[data-inspector] select')].find(x => [...x.options].some(o => o.value === '__new__'));
       if (!sel) return 'NO-SELECT';
-      const opt = [...sel.options].find(o => o.value === '5cortex');
+      const opt = [...sel.options].find(o => o.value === '5axis');
       if (!opt) return 'not-loaded:' + sel.options.length;
       const setter = Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value').set;
-      setter.call(sel, '5cortex');
+      setter.call(sel, '5axis');
       sel.dispatchEvent(new Event('change', { bubbles: true }));
       return 'picked';
     })()`);
     if (picked === 'picked') break;
     await sleep(500);
   }
-  log('② 会话下拉选择 5cortex:', picked);
+  log('② 会话下拉选择 5axis:', picked);
   await evalJS(`[...document.querySelectorAll('[data-inspector] button')].find(b => b.textContent.includes('关联'))?.click(); 'linked'`);
   await sleep(500);
-  const chip = await evalJS(`[...document.querySelectorAll('[data-inspector] button')].some(b => b.textContent.includes('5cortex'))`);
+  const chip = await evalJS(`[...document.querySelectorAll('[data-inspector] button')].some(b => b.textContent.includes('5axis'))`);
   log('② tmux 关联 chip 出现:', chip);
 
   // ---------- ③ 点 chip → 观察连接状态 ----------
-  const chipPos = await evalJS(`(() => { const b = [...document.querySelectorAll('[data-inspector] button')].find(x => x.textContent.includes('5cortex')); if (!b) return null; const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
+  const chipPos = await evalJS(`(() => { const b = [...document.querySelectorAll('[data-inspector] button')].find(x => x.textContent.includes('5axis')); if (!b) return null; const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
   if (!chipPos) { log('✗ 没有 chip 可点'); }
   else {
     await click(chipPos.x, chipPos.y);

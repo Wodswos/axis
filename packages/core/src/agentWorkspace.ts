@@ -142,7 +142,7 @@ export interface AgentMessage {
   acknowledgedAt?: number;
   roundId?: string;
 }
-export const DEFAULT_AGENT_PROMPT = `你正在处理 Nexus 任务「{{task_title}}」。任务页面：{{task_url}}。
+export const DEFAULT_AGENT_PROMPT = `你正在处理 Axis 任务「{{task_title}}」。任务页面：{{task_url}}。
 任务 ID：{{task_id}}。层级（根节点 → 当前任务）：{{task_hierarchy}}。
 1. 每次收到工作指令，先通过 REST API GET {{task_context_url}}，读取最新任务正文及版本、祖先与子任务背景、关联资源、工作记录和未确认消息。历史记录仅供参考，不重放旧指令。处理消息后向 acknowledgeUrl 提交消息 ID。
 2. 每次 API 请求前读取 NEXUS_AGENT_TOKEN_FILE 指向的文件；未配置文件时使用 NEXUS_AGENT_TOKEN，以 Authorization: Bearer 认证。不要缓存或输出凭据。遇到 401 时重新读取文件，以原请求 ID 重试一次；仍失败则报告认证问题。

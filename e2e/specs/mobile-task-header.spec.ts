@@ -41,7 +41,7 @@ test('mobile task controls occupy two compact rows at 320, 360 and 390 pixels', 
     await expect(period.getByRole('button', { name: /^编辑日期区间/ })).toHaveText('11/02–11/08');
     expect((await period.boundingBox())!.height).toBeLessThanOrEqual(34);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    if (width !== 360) await page.screenshot({ path: info.outputPath(`cortex-mobile-density-${width}.png`) });
+    if (width !== 360) await page.screenshot({ path: info.outputPath(`axis-mobile-density-${width}.png`) });
   }
   await page.goto('/tasks?project=long-project&view=gantt&scope=week');
   await expect(page.getByRole('button', { name: '任务更多操作', exact: true })).toBeVisible();

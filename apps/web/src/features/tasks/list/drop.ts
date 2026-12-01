@@ -1,4 +1,4 @@
-import { canReparent, type Task } from '@nexus/core';
+import { canReparent, type Task } from '@axis/core';
 
 export const TASK_INDENT = 16;
 

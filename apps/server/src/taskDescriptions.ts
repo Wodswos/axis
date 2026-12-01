@@ -2,7 +2,7 @@ import type { Hono, Context } from 'hono';
 import type { DB } from './db';
 import type { setupSync } from './sync';
 import type { TaskRevision, RevisionMeta } from './taskRevisions';
-import type { NexusStore } from '../../../packages/crdt/src/store';
+import type { AxisStore } from '../../../packages/crdt/src/store';
 import { RateLimit } from './security';
 import { createHash } from 'node:crypto';
 import { taskUrl } from './taskWorkflow';
@@ -12,7 +12,7 @@ export class DescriptionError extends Error {
 }
 export interface DescriptionInput { expectedRevisionId: string; notes: string; agentId?: string; roundId?: string }
 export function taskDescriptionService(db: DB, sync: () => Pick<ReturnType<typeof setupSync>, 'withStore'>) {
-  const task = (store: NexusStore, taskId: string) => {
+  const task = (store: AxisStore, taskId: string) => {
     const value = store.getData().tasks.find(row => row.id === taskId && !row.deletedAt);
     if (!value) throw new DescriptionError('任务不存在', 404);
     return value;
