@@ -174,6 +174,29 @@ pnpm release:native ios --resume 'backups/native-本次发布目录/ios'
 
 ## macOS 桌面壳
 
+### GitHub 手动构建与 Release
+
+DMG 使用独立的 `desktop-release` workflow，**仅手动触发**；push、PR 合并、打 tag 和 Web 的 `cd` 都不会触发它。workflow 合入默认分支后，进入 Actions → desktop-release → Run workflow，选择 `main`，填写 `version`（例如 `0.1.1`，不带 `v`，暂不接受预发布后缀）。其他分支不能发布。
+
+默认自动发布 GitHub Release；勾选 `draft` 则保留草稿。一次构建生成同时支持 Apple Silicon 和 Intel 的 `Axis_<版本>_universal.dmg`，并上传 `SHA256SUMS`。Release tag 为 `desktop-v<版本>`，指向点击运行时的精确 `main` 提交。输入版本覆盖本次 Tauri 包版本，不修改仓库中的版本文件。已有 tag／Release 不覆盖；发布阶段先上传到草稿，成功后再公开。若发布失败且已创建 tag 或草稿，需要检查并手工清理本次失败记录，或使用新版本号再运行；构建失败且未创建 tag 时可直接重试。Actions 中也保留安装包 artifact 14 天，供发布失败时取回。
+
+macOS runner 使用冻结的 pnpm／Cargo 依赖，执行 UI lint、类型检查、前端和双架构原生构建、原生单元测试，再挂载 DMG 校验应用标识、版本、两种架构、签名及文件校验和。只有全部成功后才授予发布 job `contents: write` 来创建 tag／Release。构建无需服务器部署密钥，不安装到本机，也不操作生产用户数据。
+
+默认 `sign=false` 使用 ad-hoc 签名，无需 Apple 开发者账号，但未经过 Apple 公证，下载后首次打开可能需要在「系统设置 → 隐私与安全性 → 仍要打开」中确认。正式分发可配置以下 **GitHub repository secrets**，然后勾选 `sign`；签名配置缺失或公证失败会停止发布，不会降级成未公证包。
+
+| Secret | 内容 |
+|---|---|
+| `APPLE_CERTIFICATE` | Developer ID Application 证书及私钥导出的 `.p12` 文件，Base64 编码 |
+| `APPLE_CERTIFICATE_PASSWORD` | 导出 `.p12` 时设置的非空密码 |
+| `APPLE_SIGNING_IDENTITY` | 完整的 `Developer ID Application: … (TEAMID)` 名称 |
+| `APPLE_ID` | 用于公证的 Apple ID 邮箱 |
+| `APPLE_PASSWORD` | Apple ID 的 App 专用密码 |
+| `APPLE_TEAM_ID` | Apple Developer Team ID |
+
+安装时打开 DMG，将 `Axis.app` 拖入「应用程序」。下载 DMG 和 `SHA256SUMS` 到同一目录后，可用 `shasum -a 256 -c SHA256SUMS` 校验。升级继续使用 `app.cortex.desktop` 和原服务器地址，保留原有本地数据与会话；此流程不提供应用内自动更新。
+
+### 本机构建
+
 在装有 Xcode Command Line Tools、Rust 与 Tauri 依赖的 Mac 上:
 
 ```bash
